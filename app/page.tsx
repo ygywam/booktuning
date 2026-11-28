@@ -159,8 +159,8 @@ export default function Home() {
       if (savedSearchApi && ['kakao', 'aladin', 'naver'].includes(savedSearchApi)) {
         setSearchApiType(savedSearchApi);
       }
-      if (savedAiProvider && ['gemini', 'exaone'].includes(savedAiProvider)) {
-        setAiProvider(savedAiProvider);
+      if (savedAiProvider && savedAiProvider === 'gemini') {
+        setAiProvider('gemini');
       }
     } finally {
       setAuthChecked(true);
@@ -176,10 +176,7 @@ export default function Home() {
         if (data.ok) {
           setAiStatus({
             geminiConfigured: data.geminiConfigured,
-            exaoneConfigured: data.exaoneConfigured,
             geminiModel: data.geminiModel,
-            exaoneModel: data.exaoneModel,
-            exaoneVisionSupported: data.exaoneVisionSupported,
           });
         }
       } catch (err) {
@@ -555,10 +552,7 @@ export default function Home() {
       const data = await res.json();
       if (data.ok && data.ocrText) {
         onTextExtracted(data.ocrText);
-        const fallbackNote = data.fallbackUsed
-          ? '\n(참고: K-EXAONE 2.5는 텍스트 전용 모델이라 이미지 판독은 Gemini 비전으로 자동 처리되었습니다.)'
-          : '';
-        alert(`${data.usedProviderName || 'AI'}가 사진에서 문장을 성공적으로 추출했습니다! ✨${fallbackNote}`);
+        alert(`Google Gemini가 사진에서 문장을 성공적으로 추출했습니다! ✨`);
       } else {
         alert(data.error || '문장 추출 실패 또는 글자를 찾지 못했습니다.');
       }

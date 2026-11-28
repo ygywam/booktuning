@@ -92,14 +92,11 @@ export interface TimelineItem {
 
 export type MainTabId = 'home' | 'library' | 'feed' | 'dex';
 
-export type AiProvider = 'gemini' | 'exaone';
+export type AiProvider = 'gemini';
 
 export interface AiStatusInfo {
   geminiConfigured: boolean;
-  exaoneConfigured: boolean;
   geminiModel: string;
-  exaoneModel: string;
-  exaoneVisionSupported: boolean;
 }
 
 export interface ApiResponse<T = any> {
