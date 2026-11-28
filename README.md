@@ -54,7 +54,7 @@
 - **Graphics & 3D**: Three.js, Raw WebGL Shader, CSS GPU 하드웨어 가속
 - **Backend**: Next.js Serverless Route Handlers (`app/api/*`)
 - **Database**: Notion Database (`@notionhq/client` v2.2)
-- **AI Vision OCR**: Google Gemini Vision (`gemini-3.7-flash`)
+- **AI Vision OCR**: Google Gemini Vision (`gemini-3.5-flash-lite`)
 - **Book Search**: Kakao Books API, 국립중앙도서관 오픈API
 - **Deployment**: Vercel (클라우드 무중단 자동 배포)
 
@@ -96,7 +96,7 @@
 | `NOTION_INSIGHT_DB_ID` | 노션 문장수집 데이터베이스 32자리 ID | **필수** |
 | `NOTION_USER_DB_ID` | 노션 사용자 데이터베이스 32자리 ID | **필수** |
 | `GEMINI_API_KEY` | [Google AI Studio](https://aistudio.google.com/app/apikey) 무료 API 키 (책 사진 본문 OCR용) | **선택 (OCR 사용 시)** |
-| `GEMINI_MODEL` | 사용할 Gemini 모델 ID (기본값: `gemini-3.7-flash`) | 선택 |
+| `GEMINI_MODEL` | 사용할 Gemini 모델 ID (기본값: `gemini-3.5-flash-lite`) | 선택 |
 | `KAKAO_REST_API_KEY` | [카카오 Developers](https://developers.kakao.com/) REST API 키 | 권장 (도서검색) |
 | `NL_API_KEY` | [국립중앙도서관](https://www.nl.go.kr/) 오픈API 인증키 | 선택 (쪽수 연동) |
 | `NEXT_PUBLIC_NOTION_DATABASE_URL` | 푸터의 '노션 데이터베이스 열기 ↗' 바로가기 링크 (미입력 시 버튼 숨김) | 선택 (개인정보 보호) |
@@ -158,7 +158,7 @@ npm run dev
 | **서재 & 개발로그** | macOS Dock 스타일 휠 캐러셀 및 피시아이 인터랙션 | Apple macOS Dock 인터랙션 패턴 및 북튜닝 커스텀 | Custom CSS/JS |
 | **도서 검색** | 카카오 도서 검색 API (표지·서지정보) | Kakao Corp. | Kakao Open API Terms |
 | **서지 쪽수** | 국립중앙도서관(NL) 서지정보 오픈API | 국립중앙도서관 (대한민국 정부) | 공공데이터 활성화 공공누리 |
-| **AI 비전 OCR** | Gemini Vision OCR (`gemini-3.7-flash`) | Google DeepMind | Google AI Studio Terms |
+| **AI 비전 OCR** | Gemini Vision OCR (`gemini-3.5-flash-lite`) | Google DeepMind | Google AI Studio Terms |
 | **백엔드 SDK** | Notion Client SDK (`@notionhq/client`) | Notion Labs, Inc. | MIT License |
 | **아이콘** | Lucide React Icons | Lucide Project | ISC License |
 | **디자인 시스템** | Tailwind CSS & Impeccable Design Token | Tailwind Labs | MIT License |

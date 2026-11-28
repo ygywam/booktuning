@@ -6,7 +6,7 @@
 - 실행 환경: Next.js 14 (App Router) + Vercel 배포 / Node.js
 - 프로젝트 유형: 데이터처리·대시보드
 - 형태: B 빌드 도구 (Next.js)
-- 기술 스택과 버전: Next.js 14.2.5, React 18.3.1, @notionhq/client 2.2.15, TypeScript 5.5.3, Tailwind CSS 3.4.4, Three.js 0.187, Google Gemini Vision OCR (gemini-3.7-flash)
+- 기술 스택과 버전: Next.js 14.2.5, React 18.3.1, @notionhq/client 2.2.15, TypeScript 5.5.3, Tailwind CSS 3.4.4, Three.js 0.187, Google Gemini Vision OCR (gemini-3.5-flash-lite)
 - 인터넷 연결 필요 여부: 필수 (Notion API, Kakao 도서검색 API, 국립중앙도서관 API, Google Gemini OCR API)
 - 개인정보 취급 여부: 없음 (활동 닉네임만 표시 및 저장, 주민번호·연락처 등 민감정보 일절 미수집)
 - 검증 방법: `npm run dev` 실행 후 브라우저에서 도서 등록·조회, 진도·인사이트 타임라인, AI 감상문 생성, 노션 DB 실시간 동기화 확인
@@ -49,3 +49,4 @@
 - [x] Gemini 3.7 Flash 우선 가동 및 504 타임아웃 방어·프론트엔드 안전 파싱(Unexpected token 방어) 확인
 - [x] AI 감상문 탭 및 EXAONE 전면 제거, 나만의 감상문 직접 작성 체계 확립, Google Gemini 책 사진 비전 OCR 단일화 및 문서·안내 전면 동기화 확인
 - [x] 보안 헤더(X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy), 메타 태그(canonical, OpenGraph), 독립 서비스 이용약관(/terms) 분리 확인
+- [x] Gemini 3.5 Flash-Lite 모델 전환 및 독서기록(진도 작성) 인라인 폼 사진 첨부/AI OCR 연동 확인

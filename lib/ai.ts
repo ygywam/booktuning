@@ -2,7 +2,7 @@ export type AiProvider = 'gemini';
 
 // Google Gemini AI 모델 상수 (환경변수로 재정의 가능)
 export const AI_MODELS = {
-  gemini: process.env.GEMINI_MODEL || 'gemini-3.7-flash',
+  gemini: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
 } as const;
 
 export function normalizeAiProvider(provider?: string | null): AiProvider {
@@ -85,7 +85,7 @@ export async function callGeminiVisionOcr(params: {
     }
     if (res.status === 404 || errText.includes('is no longer available')) {
       throw new Error(
-        `Gemini Vision OCR 모델(${AI_MODELS.gemini}) 만료 (404). 최신 gemini-3.7-flash로 갱신되었습니다.`
+        `Gemini Vision OCR 모델(${AI_MODELS.gemini}) 만료 (404). 최신 gemini-3.5-flash-lite로 갱신되었습니다.`
       );
     }
     throw new Error(`Gemini OCR 통신 오류 (${res.status}): ${errText}`);

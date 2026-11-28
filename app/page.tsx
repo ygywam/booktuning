@@ -1591,7 +1591,7 @@ export default function Home() {
                         }`}
                         onClick={() => setActiveDetailForm((prev) => (prev === 'log' ? 'none' : 'log'))}
                       >
-                        {activeDetailForm === 'log' ? '✕ 진도 작성 닫기' : '＋ 진도 기록 남기기'}
+                        {activeDetailForm === 'log' ? '✕ 진도 작성 닫기' : '＋ 진도 기록 남기기 (사진 OCR)'}
                       </button>
                       <button
                         type="button"
@@ -1607,7 +1607,7 @@ export default function Home() {
                     </div>
                   )}
 
-                  {/* 인라인 진도 기록 폼 */}
+                  {/* 인라인 진도 기록 폼 (사진 OCR 탑재) */}
                   {activeDetailForm === 'log' && (
                     <form
                       onSubmit={handleSubmitInlineLog}
@@ -1616,7 +1616,7 @@ export default function Home() {
                       <div className="flex items-center justify-between pb-1.5 border-b border-amber-200">
                         <span className="text-xs font-bold text-amber-950">📖 진도 및 감상 기록</span>
                         <span className="text-[11px] text-stone-500 font-medium">
-                          전체 {activeDetailBook.totalPages || '?'}쪽 중
+                          전체 {activeDetailBook.totalPages || '?'}쪽 중 · 본문 사진 첨부 지원
                         </span>
                       </div>
 
@@ -1652,13 +1652,54 @@ export default function Home() {
                         </div>
                       </div>
 
+                      <div className="p-3 bg-white rounded-xl border border-amber-200 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-amber-900">
+                            📷 페이지 또는 메모 사진 첨부 (AI OCR)
+                          </span>
+                          {inlineLogOcrLoading && (
+                            <span className="text-xs text-amber-700 font-bold animate-pulse">
+                              텍스트 판독 중...
+                            </span>
+                          )}
+                        </div>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            runOcrFromFile(file, setInlineLogOcrLoading, setInlineLogImageUrl, (ocrText) => {
+                              setInlineLogContent((prev) => (prev ? `${prev}\n\n${ocrText}` : ocrText));
+                            });
+                          }}
+                          className="text-xs w-full"
+                        />
+                        {inlineLogImageUrl && (
+                          <div className="flex items-center gap-2 pt-1">
+                            <img
+                              src={inlineLogImageUrl}
+                              alt="첨부 미리보기"
+                              className="w-14 h-14 object-cover rounded border"
+                            />
+                            <button
+                              type="button"
+                              className="!bg-stone-100 hover:!bg-stone-200 !text-stone-700 !border !border-stone-300 text-xs py-1 px-2.5 rounded-lg cursor-pointer font-medium"
+                              onClick={() => setInlineLogImageUrl('')}
+                            >
+                              사진 삭제
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
                       <label className="block text-xs font-bold text-stone-700 w-full max-w-full">
                         감상 및 요약 메모
                         <textarea
                           rows={3}
                           value={inlineLogContent}
                           onChange={(e) => setInlineLogContent(e.target.value)}
-                          placeholder="오늘 읽은 분량의 생각이나 느낌을 자유롭게 적어보세요..."
+                          placeholder="오늘 읽은 분량의 생각이나 느낌을 직접 적거나 사진을 올려 텍스트를 추출해 보세요..."
                           className="mt-1 w-full max-w-full box-border rounded-xl px-3 py-2 text-xs sm:text-sm border border-stone-300 bg-white"
                           required
                         />

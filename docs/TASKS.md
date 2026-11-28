@@ -214,3 +214,9 @@
 - [x] 보호 계획(`protect plan`) 수립 및 정규화 해시 검증
 - [x] `protect apply`로 권리·이용 고지(`public/llms.txt`), 출처 안내(`public/usage.html`, `AGENTS.md`, `CLAUDE.md`, `dorms.json`), 기계용 robots(`public/robots.txt`, `.well-known/tdmrep.json`), 독점 라이선스(`LICENSE`), 증거팩 매니페스트 생성 및 산출물 주입 완료
 - [x] `protect verify` 정적 무손상 검증 완료 (오류 0건 무결성 유지)
+
+## 26단계: Gemini 3.5 Flash-Lite 모델 전환 및 독서기록(진도 작성) 사진 본문 OCR 추가 (완료)
+- [x] Gemini 비전 OCR 모델을 가장 가볍고 초저지연인 `gemini-3.5-flash-lite`로 교체 (`lib/ai.ts`, `.env.example`, `README.md`, `PROJECT.md`)
+- [x] 도서 상세 모달의 '진도 기록 남기기' 폼에 사진 첨부 및 AI OCR 텍스트 자동 추출 기능 탑재 (`app/page.tsx`)
+- [x] 사진 첨부 시 노션 DB 일지(`logs`)에 이미지 URL 저장 및 타임라인 사진 카드 렌더링 연동 검증
+- [x] 프로덕션 빌드 무결성 확인 및 Git 원격 저장소 배포 완료
