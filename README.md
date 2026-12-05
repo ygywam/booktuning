@@ -2,13 +2,13 @@
 
 > **"책을 읽고 기록하며, 내 삶과 생각의 주파수를 맞춰가는 공간"**  
 > 구글 시트(GAS)를 완전히 걷어내고 **노션(Notion)을 단독 실시간 데이터베이스(DB)로 활용**하는 Next.js 14 풀스택 독서 기록 웹앱입니다.  
-> v4.5에서는 학급 서재와 교사 모임 서재의 완벽한 분리 연동, 나만의 독서 감상문 직접 작성, Google Gemini 기반 책 사진 고정밀 OCR 수집 기능이 안정화되었습니다.
+> v4.5에서는 학급 서재와 교사 모임 서재의 완벽한 격리 연동, 나만의 독서 감상문 직접 작성, Google Gemini(`gemini-3.5-flash-lite`) 기반 독서일지·문장수집 사진 본문 OCR 기능, 그리고 표준 보안 헤더 및 이용약관 페이지가 완비되었습니다.
 
 [![Next.js 14](https://img.shields.io/badge/Next.js-14.2-black?logo=next.js)](https://nextjs.org/)
 [![Notion API](https://img.shields.io/badge/Notion%20API-v2.2-white?logo=notion)](https://developers.notion.com/)
 [![Gemini OCR](https://img.shields.io/badge/Vision%20OCR-Google%20Gemini-blue)](https://aistudio.google.com/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fygywam%2Fbooktuning&env=NOTION_API_KEY,NOTION_BOOK_DB_ID,NOTION_LOG_DB_ID,NOTION_INSIGHT_DB_ID,NOTION_USER_DB_ID,GEMINI_API_KEY&envDescription=%EB%85%B8%EC%85%98%20API%20%ED%86%A0%ED%81%B0%EA%B3%BC%20%EB%8D%B0%EC%9D%B4%ED%84%B0%EB%B2%A0%EC%9D%B4%EC%8A%A4%2032%EC%9E%90%EB%A6%AC%20ID%20%EB%B0%8F%20Gemini%20API%20%ED%82%A4%EB%5B%ED%95%84%EC%88%98%5D%EB%A5%BC%20%EC%9E%85%EB%A0%A5%ED%95%98%EC%84%B8%EC%9A%94&envLink=https%3A%2F%2Fgithub.com%2Fygywam%2Fbooktuning%23step-2-%EB%85%B8%EC%85%98notion-%ED%85%9C%ED%94%8C%EB%A6%BF-%EB%B3%B5%EC%A0%9C-%EB%B0%8F-api-%ED%82%A4-%EB%B0%9C%EA%B8%89)
+[![License: All Rights Reserved](https://img.shields.io/badge/License-All%20Rights%20Reserved-amber.svg)](LICENSE)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fygywam%2Fbooktuning&env=NOTION_API_KEY,NOTION_BOOK_DB_ID,NOTION_LOG_DB_ID,NOTION_INSIGHT_DB_ID,NOTION_USER_DB_ID,NOTION_CLASS_DB_ID,GEMINI_API_KEY&envDescription=%EB%85%B8%EC%85%98%20API%20%ED%86%A0%ED%81%B0%EA%B3%BC%20%EB%8D%B0%EC%9D%B4%ED%84%B0%EB%B2%A0%EC%9D%B4%EC%8A%A4%2032%EC%9E%90%EB%A6%AC%20ID%20%EB%B0%8F%20Gemini%20API%20%ED%82%A4%EB%A5%BC%20%EC%9E%85%EB%A0%A5%ED%95%98%EC%84%B8%EC%9A%94&envLink=https%3A%2F%2Fgithub.com%2Fygywam%2Fbooktuning%23step-2-%EB%85%B8%EC%85%98notion-%ED%85%9C%ED%94%8C%EB%A6%BF-%EB%B3%B5%EC%A0%9C-%EB%B0%8F-api-%ED%82%A4-%EB%B0%9C%EA%B8%89)
 
 ---
 
@@ -30,21 +30,22 @@
   - 진도율 100%를 달성한 완독 도서의 표지만 모아보는 개인 독서 완독 컬렉션 갤러리
 
 ### 2. ⚡ 노션 단독 백엔드 (Real-time Notion DB)
-- 중간 구글 시트(GAS) 없이 노션 API 4종 데이터베이스를 직접 조회·수정합니다.
+- 중간 구글 시트(GAS) 없이 노션 API 5종 데이터베이스(도서, 독서일지, 문장수집, 사용자, 학급)를 직접 조회·수정하며, 100건 이상 페이지네이션 조회를 지원합니다.
 - 웹앱에서 도서·일지·문장 등록/수정 시 노션에 실시간 반영되며, 삭제 시 `archived: true`로 노션 휴지통에 안전 이동합니다. 도서 삭제 시 종속된 일지/문장까지 일괄 정리됩니다.
 
-### 3. 🔒 다중 사용자 및 도서 소유권 분리 보안
-- **동명이인 방지 및 본인 인증**: `활동 닉네임 + 4자리 PIN` 기반으로 하나의 노션 데이터베이스를 공유하면서도 각자의 포트폴리오를 유지합니다.
-- **철저한 소유권 보호**: 본인이 등록한 도서에 대해서만 진도 기록, 문장 수집, 도서 수정/삭제가 가능하며 타인의 도서는 읽기 전용으로 안전하게 보호됩니다.
+### 3. 🔒 학급 분리·다중 사용자 및 도서 소유권 보안
+- **학생·교사 2모드 인증 및 학급 분리**: 학생은 `학번+이름+초대코드`, 교사는 `이름+4자리 PIN`으로 입장하며, 학급 학생 서재와 교사 독서모임 서재는 원본 도서의 소속학급을 기준으로 완벽하게 격리됩니다.
+- **교사용 학급 관리**: 교사는 학급 개설, 난수 초대코드 발급, 학생 PIN 초기화, 학생 오기입 도서 정보 수정 및 학급 전환 지도를 수행할 수 있습니다.
+- **철저한 소유권 보호**: 본인이 등록한 도서에 대해서만 진도 기록, 문장 수집, 감상문 작성이 가능하며 타인의 도서는 읽기·공감 전용으로 안전하게 보호됩니다.
 
 ### 4. 📸 책 사진 본문 OCR 및 나만의 감상문 직접 작성
-- **Google Gemini 비전 OCR**: 책 속 인상 깊은 구절을 직접 타이핑할 필요 없이 스마트폰 카메라 사진이나 캡처 이미지를 첨부하면 고정밀 AI로 텍스트를 자동 추출하여 문장 수집에 기록합니다.
+- **Google Gemini 비전 OCR (`gemini-3.5-flash-lite`)**: **진도 기록(독서일지)과 문장 수집 모두에서** 스마트폰 카메라 사진이나 캡처 이미지를 첨부하면 초경량 비전 AI가 본문 텍스트를 자동 추출하여 입력란에 채워주고 사진도 노션에 함께 보관합니다.
 - **나만의 독서 감상문 직접 작성**: AI 초안에 의존하지 않고, 자신이 축적한 진도 일지와 발췌 문장을 되짚어보며 진솔한 1인칭 독서 감상문을 정성껏 작성하고 노션에 안전하게 저장합니다.
 
-### 5. 🎨 Three.js WebGL 입장 화면 & 스포트라이트 사용법
+### 5. 🎨 Three.js WebGL 입장 화면 · 스포트라이트 사용법 · 표준 보안
 - **감성 파동 입장 게이트**: Three.js `WebGLShader` 파동 배경과 `LiquidButton` 기반의 감성적인 진입 화면
-- **스포트라이트 사용법 투어**: 화면을 어둡게 흐리고(Dimmed Blur) 따라다니는 포스트잇 핀으로 7단계 핵심 기능을 안내
-- **북튜닝 소개 영상**: 튜토리얼 마지막 단계에서 앱 내 자체 플레이어로 북튜닝 홍보/가이드 영상을 바로 시청 가능
+- **스포트라이트 사용법 투어**: 화면을 어둡게 흐리고(Dimmed Blur) 따라다니는 포스트잇 핀으로 핵심 기능을 안내하며 홍보/가이드 영상을 인앱 재생
+- **웹 보안 및 이용약관**: `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` 표준 HTTP 보안 헤더와 독립 서비스 이용약관 페이지(`/terms`) 제공
 
 ---
 
@@ -74,17 +75,18 @@
 1. 링크를 열고 노션 우측 상단의 **[복제(Duplicate)]** 버튼을 눌러 본인의 노션 워크스페이스로 복제합니다.
 2. [노션 개발자 포털 (My Integrations)](https://www.notion.so/my-integrations)에서 **[+ 새 통합 만들기]**(예: `북튜닝 봇`)를 생성하고 **내부 통합 Secret 토큰**(`ntn_...`)을 복사합니다.
 3. 복제한 노션 페이지 우측 상단의 `···` ➔ **[연결 추가 (Add connections)]**에서 방금 만든 봇을 연결합니다.
-4. 페이지 안의 4개 데이터베이스 URL에서 **32자리 ID**를 확인합니다:
+4. 페이지 안의 데이터베이스 URL에서 **32자리 ID**를 확인합니다:
    - 도서 DB ID (`NOTION_BOOK_DB_ID`)
    - 독서일지 DB ID (`NOTION_LOG_DB_ID`)
    - 문장수집 DB ID (`NOTION_INSIGHT_DB_ID`)
    - 사용자 DB ID (`NOTION_USER_DB_ID`)
+   - 학급 DB ID (`NOTION_CLASS_DB_ID`, 학급 분리 기능 사용 시)
 
 ---
 
 ### STEP 3. Vercel 원클릭 클라우드 배포
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fygywam%2Fbooktuning&env=NOTION_API_KEY,NOTION_BOOK_DB_ID,NOTION_LOG_DB_ID,NOTION_INSIGHT_DB_ID,NOTION_USER_DB_ID,GEMINI_API_KEY&envDescription=%EB%85%B8%EC%85%98%20API%20%ED%86%A0%ED%81%B0%EA%B3%BC%20%EB%8D%B0%EC%9D%B4%ED%84%B0%EB%B2%A0%EC%9D%B4%EC%8A%A4%2032%EC%9E%90%EB%A6%AC%20ID%20%EB%B0%8F%20Gemini%20API%20%ED%82%A4%EB%5B%ED%95%84%EC%88%98%5D%EB%A5%BC%20%EC%9E%85%EB%A0%A5%ED%95%98%EC%84%B8%EC%9A%94&envLink=https%3A%2F%2Fgithub.com%2Fygywam%2Fbooktuning%23step-2-%EB%85%B8%EC%85%98notion-%ED%85%9C%ED%94%8C%EB%A6%BF-%EB%B3%B5%EC%A0%9C-%EB%B0%8F-api-%ED%82%A4-%EB%B0%9C%EA%B8%89)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fygywam%2Fbooktuning&env=NOTION_API_KEY,NOTION_BOOK_DB_ID,NOTION_LOG_DB_ID,NOTION_INSIGHT_DB_ID,NOTION_USER_DB_ID,NOTION_CLASS_DB_ID,GEMINI_API_KEY&envDescription=%EB%85%B8%EC%85%98%20API%20%ED%86%A0%ED%81%B0%EA%B3%BC%20%EB%8D%B0%EC%9D%B4%ED%84%B0%EB%B2%A0%EC%9D%B4%EC%8A%A4%2032%EC%9E%90%EB%A6%AC%20ID%20%EB%B0%8F%20Gemini%20API%20%ED%82%A4%EB%A5%BC%20%EC%9E%85%EB%A0%A5%ED%95%98%EC%84%B8%EC%9A%94&envLink=https%3A%2F%2Fgithub.com%2Fygywam%2Fbooktuning%23step-2-%EB%85%B8%EC%85%98notion-%ED%85%9C%ED%94%8C%EB%A6%BF-%EB%B3%B5%EC%A0%9C-%EB%B0%8F-api-%ED%82%A4-%EB%B0%9C%EA%B8%89)
 
 #### Vercel 환경 변수 (Environment Variables)
 
@@ -95,6 +97,7 @@
 | `NOTION_LOG_DB_ID` | 노션 독서일지 데이터베이스 32자리 ID | **필수** |
 | `NOTION_INSIGHT_DB_ID` | 노션 문장수집 데이터베이스 32자리 ID | **필수** |
 | `NOTION_USER_DB_ID` | 노션 사용자 데이터베이스 32자리 ID | **필수** |
+| `NOTION_CLASS_DB_ID` | 노션 학급 데이터베이스 32자리 ID (학급 초대코드·분리 기능용) | 권장 (학급 운영 시) |
 | `GEMINI_API_KEY` | [Google AI Studio](https://aistudio.google.com/app/apikey) 무료 API 키 (책 사진 본문 OCR용) | **선택 (OCR 사용 시)** |
 | `GEMINI_MODEL` | 사용할 Gemini 모델 ID (기본값: `gemini-3.5-flash-lite`) | 선택 |
 | `KAKAO_REST_API_KEY` | [카카오 Developers](https://developers.kakao.com/) REST API 키 | 권장 (도서검색) |
@@ -165,8 +168,11 @@ npm run dev
 
 ---
 
-## 📄 라이선스 및 학교별 이용 권한 (License & Education Use)
+## 📄 라이선스 및 이용 범위 (License & Usage Notice)
 
-- 본 프로젝트는 오픈소스로 공개되어 있으며, **전국의 초·중·고등학교 및 교육 기관에서 학교 단위 및 학급 독서 모임용으로 자유롭게 포크하여 배포·수정·사용**할 수 있습니다.
-- 환경 변수(`NEXT_PUBLIC_SCHOOL_NAME`)를 통해 학교명을 자유롭게 지정하고 전용 도메인(`booktuning-(학교명).vercel.app`)으로 브랜딩하여 운영할 수 있습니다.
-- 단, 원저작자(기록조율사 서울외고 조용희 선생님, [@record_tuner](https://www.instagram.com/record_tuner/))의 기획 출처 표기를 보존해야 하며, 상업적 재판매나 유료 서비스화는 금지됩니다.
+- **권리자**: 기록조율사 서울외고 조용희 ([@record_tuner](https://www.instagram.com/record_tuner/)) · [도름스 앱 페이지 ↗](https://dorms.school/apps/5351efcf-f5ec-4367-8da7-3b3190da94a8)
+- **교육 나눔형 이용 안내**:
+  - **허용**: 앱 그대로 사용, 원본/도름스 링크 공유, 출처를 표시한 화면 캡처·시연, 자료 내려받기·인쇄
+  - **사전 허락 필요**: 내용 수정·개작, 소스코드 재사용, 수정본 재배포 (도름스 앱 페이지 쪽지 등으로 원저작자에게 먼저 허락을 받아 주세요.)
+  - **금지**: 상업적 이용 및 유료 서비스화, AI 학습·복제 및 데이터 마이닝 이용 (상세 내용은 [LICENSE](LICENSE) 및 `public/usage.html` 참조)
+- **개인정보 안내**: 학생 실명, 연락처 등 민감한 개인정보는 입력하지 말고 닉네임(또는 학번·닉네임)으로 이용해 주세요.

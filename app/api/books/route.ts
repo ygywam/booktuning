@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { notion, BOOK_DB_ID, LOG_DB_ID, INSIGHT_DB_ID, USER_DB_ID } from '../../../lib/notion';
+import { notion, BOOK_DB_ID, LOG_DB_ID, INSIGHT_DB_ID, USER_DB_ID, queryAllNotionDatabase } from '../../../lib/notion';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,8 +14,8 @@ export async function GET(request: Request) {
     const targetClassId = searchParams.get('classId');
     const role = searchParams.get('role'); // 'student' | 'teacher'
 
-    // 도서 목록 가져오기 (아카이브되지 않은 도서들)
-    const bookResponse = await notion.databases.query({
+    // 도서 목록 가져오기 (아카이브되지 않은 전체 도서 페이지네이션 조회)
+    const bookResults = await queryAllNotionDatabase({
       database_id: BOOK_DB_ID,
       sorts: [{ timestamp: 'created_time', direction: 'descending' }],
     });
@@ -72,7 +72,7 @@ export async function GET(request: Request) {
       }
     }
 
-    const books = bookResponse.results.map((page: any) => {
+    const books = bookResults.map((page: any) => {
       const props = page.properties;
       const totalPages = props['*전체 페이지수']?.number || 0;
       const readingLogPages = latestLogByBookId[page.id] || 0;

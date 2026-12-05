@@ -426,7 +426,10 @@ export default function Home() {
     }
 
     try {
-      const targetClassId = user?.classId || currentClass?.id || '';
+      const targetClassId =
+        user?.role === 'teacher'
+          ? currentClass?.id || ''
+          : user?.classId || currentClass?.id || '';
       const res = await fetch('/api/books', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -663,7 +666,7 @@ export default function Home() {
           imageUrl: inlineLogImageUrl,
           nickname: nickname.trim(),
           userId: user?.id,
-          classId: targetBook.classId || user?.classId || currentClass?.id || '',
+          classId: targetBook.classId || '',
         }),
       });
       const data = await res.json();
@@ -712,7 +715,7 @@ export default function Home() {
           imageUrl: inlineInsightImageUrl,
           nickname: nickname.trim(),
           userId: user?.id,
-          classId: targetBook.classId || user?.classId || currentClass?.id || '',
+          classId: targetBook.classId || '',
           readDate: inlineInsightDate || new Date().toISOString().split('T')[0],
         }),
       });

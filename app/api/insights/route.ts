@@ -22,10 +22,9 @@ export async function POST(request: Request) {
           error: `본인이 등록한 도서에만 문장을 수집할 수 있습니다. (도서 등록자: ${bookOwner})`,
         }, { status: 403 });
       }
-      const bookClassRel = bookPage.properties['소속학급']?.relation || [];
-      if (!resolvedClassId && bookClassRel.length > 0) {
-        resolvedClassId = bookClassRel[0].id;
-      }
+      const bookClassRel = bookPage.properties['소속학급']?.relation || bookPage.properties['학급']?.relation || [];
+      // 기록의 소속학급은 반드시 원본 도서의 소속학급을 따름 (교사 개인 책에 학급 ID가 오염되지 않도록)
+      resolvedClassId = bookClassRel.length > 0 ? bookClassRel[0].id : '';
     } catch (e: any) {
       console.warn('도서 정보 확인 오류:', e.message);
     }

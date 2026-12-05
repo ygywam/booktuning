@@ -28,7 +28,7 @@ export default function FeedTab({
   const [filterType, setFilterType] = useState<'all' | 'log' | 'insight'>('all');
   const [keyword, setKeyword] = useState('');
 
-  const timelineItems = useMemo(() => {
+  const { visibleLogsCount, visibleInsightsCount, timelineItems } = useMemo(() => {
     const list: Array<{
       id: string;
       rawId: string;
@@ -45,17 +45,22 @@ export default function FeedTab({
       likedUsers: string[];
     }> = [];
 
+    let logCount = 0;
+    let insightCount = 0;
+
     logs.forEach((l) => {
-      const book = books.find((b) => b.notionPageId === l.bookNotionPageId);
+      const book = books.find((b) => (b.notionPageId || b.bookId) === l.bookNotionPageId);
+      if (!book) return; // 현재 서재에 속하지 않은 도서(예: 교사 개인 도서)의 기록 제외
+      logCount += 1;
       list.push({
         id: `log-${l.logId}`,
         rawId: l.logId,
         type: 'log',
         date: l.readDate || '',
         sortKey: `${(l.readDate || '').replace(/\./g, '-').slice(0, 10)}_${l.createdAt || ''}`,
-        nickname: l.nickname || book?.nickname || '독자',
+        nickname: l.nickname || book.nickname || '독자',
         book,
-        bookTitle: book?.title || '도서',
+        bookTitle: book.title || '도서',
         content: l.note || `${l.readPages}쪽까지 읽음`,
         pageLabel: `${l.readPages}쪽`,
         likes: l.likes || 0,
@@ -64,16 +69,18 @@ export default function FeedTab({
     });
 
     insights.forEach((ins) => {
-      const book = books.find((b) => b.notionPageId === ins.bookNotionPageId);
+      const book = books.find((b) => (b.notionPageId || b.bookId) === ins.bookNotionPageId);
+      if (!book) return; // 현재 서재에 속하지 않은 도서(예: 교사 개인 도서)의 기록 제외
+      insightCount += 1;
       list.push({
         id: `ins-${ins.pageLogId}`,
         rawId: ins.pageLogId,
         type: 'insight',
         date: ins.readDate || '',
         sortKey: `${(ins.readDate || '').replace(/\./g, '-').slice(0, 10)}_${ins.createdAt || ''}`,
-        nickname: ins.nickname || book?.nickname || '독자',
+        nickname: ins.nickname || book.nickname || '독자',
         book,
-        bookTitle: book?.title || '도서',
+        bookTitle: book.title || '도서',
         content: ins.notes,
         pageLabel: ins.page ? `${ins.page}쪽` : '문장',
         imageUrl: ins.imageUrl,
@@ -83,7 +90,7 @@ export default function FeedTab({
     });
 
     const q = keyword.trim().toLowerCase();
-    return list
+    const filtered = list
       .filter((item) => {
         if (filterType !== 'all' && item.type !== filterType) return false;
         if (q) {
@@ -93,6 +100,12 @@ export default function FeedTab({
         return true;
       })
       .sort((a, b) => b.sortKey.localeCompare(a.sortKey));
+
+    return {
+      visibleLogsCount: logCount,
+      visibleInsightsCount: insightCount,
+      timelineItems: filtered,
+    };
   }, [logs, insights, books, filterType, keyword]);
 
   return (
@@ -112,21 +125,21 @@ export default function FeedTab({
               className={`filter-btn ${filterType === 'all' ? 'active' : ''}`}
               onClick={() => setFilterType('all')}
             >
-              전체 ({logs.length + insights.length})
+              전체 ({visibleLogsCount + visibleInsightsCount})
             </button>
             <button
               type="button"
               className={`filter-btn ${filterType === 'log' ? 'active' : ''}`}
               onClick={() => setFilterType('log')}
             >
-              독서일지 ({logs.length})
+              독서일지 ({visibleLogsCount})
             </button>
             <button
               type="button"
               className={`filter-btn ${filterType === 'insight' ? 'active' : ''}`}
               onClick={() => setFilterType('insight')}
             >
-              문장수집 ({insights.length})
+              문장수집 ({visibleInsightsCount})
             </button>
           </div>
 

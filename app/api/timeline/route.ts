@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { notion, LOG_DB_ID, INSIGHT_DB_ID, BOOK_DB_ID, USER_DB_ID } from '../../../lib/notion';
+import { notion, LOG_DB_ID, INSIGHT_DB_ID, BOOK_DB_ID, USER_DB_ID, queryAllNotionDatabase } from '../../../lib/notion';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,11 +20,10 @@ export async function GET(request: Request) {
       // 0-1. 사용자 DB에서 학생 계정 ID 수집
       if (USER_DB_ID) {
         try {
-          const userRes = await notion.databases.query({
+          const userResults = await queryAllNotionDatabase({
             database_id: USER_DB_ID,
-            page_size: 100,
           });
-          userRes.results.forEach((page: any) => {
+          userResults.forEach((page: any) => {
             const props = page.properties;
             const roleName = props['역할']?.select?.name || props['역할']?.status?.name || props['역할']?.rich_text?.[0]?.plain_text || '';
             const studentNum = props['학번']?.rich_text?.[0]?.plain_text || '';
@@ -37,16 +36,15 @@ export async function GET(request: Request) {
         }
       }
 
-      // 0-2. 도서 DB에서 도서별 소속학급(classId) 및 등록자 정보 매핑
+      // 0-2. 도서 DB에서 도서별 소속학급(classId) 및 등록자 정보 매핑 (전체 페이지네이션)
       if (BOOK_DB_ID) {
         try {
-          const bookRes = await notion.databases.query({
+          const bookResults = await queryAllNotionDatabase({
             database_id: BOOK_DB_ID,
-            page_size: 100,
           });
-          bookRes.results.forEach((page: any) => {
+          bookResults.forEach((page: any) => {
             const props = page.properties;
-            const bookClassRel = props['소속학급']?.relation || [];
+            const bookClassRel = props['소속학급']?.relation || props['학급']?.relation || [];
             const bookUserRel = props['사용자']?.relation || props['[북튜닝] 사용자 DB']?.relation || [];
             const bookNickname = (props['기록자']?.rich_text || []).map((t: any) => t.plain_text).join('');
             const bUserId = bookUserRel[0]?.id || '';
@@ -89,7 +87,11 @@ export async function GET(request: Request) {
           const relBook = props['관련 책']?.relation || [];
           const relBookId = relBook[0]?.id || '';
           const logClassRel = props['소속학급']?.relation || [];
-          const resolvedClassId = logClassRel[0]?.id || bookClassMap.get(relBookId) || '';
+          // 글로벌 피드에서는 원본 책의 소속학급을 최우선 기준으로 삼아 교사 개인 책 기록이 학급에 섞이지 않게 차단
+          const bookExists = isGlobal ? bookClassMap.has(relBookId) : true;
+          const resolvedClassId = isGlobal
+            ? (bookExists ? (bookClassMap.get(relBookId) || '') : '')
+            : (logClassRel[0]?.id || '');
           const logNickname = (props['기록자']?.rich_text || []).map((t: any) => t.plain_text).join('');
           const isStudent = (userRel[0]?.id && studentUserIds.has(userRel[0]?.id)) ||
             (logNickname && /\(\d{4,6}\)/.test(logNickname)) ||
@@ -104,6 +106,7 @@ export async function GET(request: Request) {
           readingLogs.push({
             logId: page.id,
             bookNotionPageId: (!isGlobal && bookId) ? bookId : relBookId,
+            bookExists,
             classId: resolvedClassId,
             isStudent: !!isStudent,
             likes: logLikesCount,
@@ -145,7 +148,11 @@ export async function GET(request: Request) {
           const relBook = props['관련 책']?.relation || [];
           const relBookId = relBook[0]?.id || '';
           const logClassRel = props['소속학급']?.relation || [];
-          const resolvedClassId = logClassRel[0]?.id || bookClassMap.get(relBookId) || '';
+          // 글로벌 피드에서는 원본 책의 소속학급을 최우선 기준으로 삼아 교사 개인 책 기록이 학급에 섞이지 않게 차단
+          const bookExists = isGlobal ? bookClassMap.has(relBookId) : true;
+          const resolvedClassId = isGlobal
+            ? (bookExists ? (bookClassMap.get(relBookId) || '') : '')
+            : (logClassRel[0]?.id || '');
           const logNickname = (props['기록자']?.rich_text || []).map((t: any) => t.plain_text).join('');
           const isStudent = (userRel[0]?.id && studentUserIds.has(userRel[0]?.id)) ||
             (logNickname && /\(\d{4,6}\)/.test(logNickname)) ||
@@ -162,6 +169,7 @@ export async function GET(request: Request) {
           pageLogs.push({
             pageLogId: page.id,
             bookNotionPageId: (!isGlobal && bookId) ? bookId : relBookId,
+            bookExists,
             classId: resolvedClassId,
             isStudent: !!isStudent,
             likes: insightLikesCount,
@@ -180,11 +188,14 @@ export async function GET(request: Request) {
       }
     }
 
-    // 2-1. 글로벌 피드인 경우 학급 및 역할 격리 정책 적용
+    // 2-1. 글로벌 피드인 경우 학급 및 역할 격리 정책 적용 (삭제/아카이브된 책의 고아 기록도 제외)
     if (isGlobal) {
+      readingLogs = readingLogs.filter((l) => l.bookExists);
+      pageLogs = pageLogs.filter((p) => p.bookExists);
+
       if (classId && classId !== 'all' && classId !== 'teachers') {
         // 특정 학급 서재/피드 (학생 본인 피드 또는 교사의 특정 학급 피드):
-        // 해당 학급(classId)에 속한 도서/기록만 통과 (교사 독서모임 도서 기록이나 타 학급 도서 기록은 완전 차단)
+        // 해당 학급(classId)에 속한 도서의 기록만 통과 (교사 독서모임 도서 기록이나 타 학급 도서 기록은 완전 차단)
         readingLogs = readingLogs.filter((l) => l.classId === classId);
         pageLogs = pageLogs.filter((p) => p.classId === classId);
       } else if (classId === 'teachers' || (role === 'teacher' && !classId)) {

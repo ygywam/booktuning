@@ -76,23 +76,31 @@ export default function HomeTab({
     return myBooks.filter((b) => (b.progressPercent || 0) >= 100);
   }, [myBooks]);
 
+  // 현재 열린 서재(학급 또는 교사모임)에 속한 도서 ID Set
+  const visibleBookIdSet = useMemo(() => {
+    return new Set(books.map((b) => b.notionPageId || b.bookId));
+  }, [books]);
+
   // 내 도서 ID Set (홈 화면을 오로지 내 기록으로만 엄격 격리)
   const myBookIdSet = useMemo(() => {
     return new Set(myBooks.map((b) => b.notionPageId || b.bookId));
   }, [myBooks]);
 
-  // 내 기록 여부 판별 (닉네임 일치 또는 내 도서에 속한 기록)
+  // 내 기록 여부 판별 (현재 서재에 존재하는 도서이면서 + 닉네임 일치 또는 내 도서에 속한 기록)
   const isMyRecord = useMemo(() => {
     return (itemNickname?: string, bookNotionPageId?: string) => {
+      if (!bookNotionPageId || !visibleBookIdSet.has(bookNotionPageId)) {
+        return false;
+      }
       if (currentUserNickname && itemNickname && itemNickname.trim() === currentUserNickname.trim()) {
         return true;
       }
-      if (bookNotionPageId && myBookIdSet.has(bookNotionPageId)) {
+      if (myBookIdSet.has(bookNotionPageId)) {
         return true;
       }
       return false;
     };
-  }, [currentUserNickname, myBookIdSet]);
+  }, [currentUserNickname, myBookIdSet, visibleBookIdSet]);
 
   // 홈 화면은 오로지 나의 독서기록(내 일지 + 내 문장수집)만 사용
   const myLogs = useMemo(() => {

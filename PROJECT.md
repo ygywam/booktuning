@@ -50,3 +50,4 @@
 - [x] AI 감상문 탭 및 EXAONE 전면 제거, 나만의 감상문 직접 작성 체계 확립, Google Gemini 책 사진 비전 OCR 단일화 및 문서·안내 전면 동기화 확인
 - [x] 보안 헤더(X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy), 메타 태그(canonical, OpenGraph), 독립 서비스 이용약관(/terms) 분리 확인
 - [x] Gemini 3.5 Flash-Lite 모델 전환 및 독서기록(진도 작성) 인라인 폼 사진 첨부/AI OCR 연동 확인
+- [x] 학급 서재 내 교사 개인 도서 기록 혼입 차단 및 노션 100건 조회 제한 해제(페이지네이션) 확인

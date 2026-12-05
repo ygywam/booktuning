@@ -156,3 +156,33 @@ export async function uploadImageToNotion(base64Data: string, customFilename?: s
 
   return uploadObj.id;
 }
+
+/**
+ * 노션 데이터베이스 전체 페이지를 안전하게 순회 조회하는 공용 헬퍼 (100건 제한 해제, 최대 20페이지 상한)
+ */
+export async function queryAllNotionDatabase(
+  params: Parameters<typeof notion.databases.query>[0],
+  maxPages = 20
+): Promise<any[]> {
+  const results: any[] = [];
+  let cursor: string | undefined = undefined;
+  let pageCount = 0;
+
+  while (pageCount < maxPages) {
+    const res: any = await notion.databases.query({
+      ...params,
+      page_size: params.page_size || 100,
+      ...(cursor ? { start_cursor: cursor } : {}),
+    });
+    if (Array.isArray(res.results)) {
+      results.push(...res.results);
+    }
+    if (!res.has_more || !res.next_cursor) {
+      break;
+    }
+    cursor = res.next_cursor;
+    pageCount += 1;
+  }
+
+  return results;
+}
