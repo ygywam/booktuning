@@ -7,7 +7,7 @@
 - 프로젝트 유형: 데이터처리·대시보드
 - 형태: B 빌드 도구 (Next.js)
 - 기술 스택과 버전: Next.js 14.2.5, React 18.3.1, @notionhq/client 2.2.15, TypeScript 5.5.3, Tailwind CSS 3.4.4, Three.js 0.187, Google Gemini Vision OCR (gemini-3.5-flash-lite)
-- 인터넷 연결 필요 여부: 필수 (Notion API, Kakao 도서검색 API, 국립중앙도서관 API, Google Gemini OCR API)
+- 인터넷 연결 필요 여부: 필수 (Notion API, 도서관 정보나루 API, 국립중앙도서관 API, Google Gemini OCR API)
 - 개인정보 취급 여부: 없음 (활동 닉네임만 표시 및 저장, 주민번호·연락처 등 민감정보 일절 미수집)
 - 검증 방법: `npm run dev` 실행 후 브라우저에서 도서 등록·조회, 진도·인사이트 타임라인, AI 감상문 생성, 노션 DB 실시간 동기화 확인
 - 시작일: 2026-10-21
@@ -51,3 +51,4 @@
 - [x] 보안 헤더(X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy), 메타 태그(canonical, OpenGraph), 독립 서비스 이용약관(/terms) 분리 확인
 - [x] Gemini 3.5 Flash-Lite 모델 전환 및 독서기록(진도 작성) 인라인 폼 사진 첨부/AI OCR 연동 확인
 - [x] 학급 서재 내 교사 개인 도서 기록 혼입 차단 및 노션 100건 조회 제한 해제(페이지네이션) 확인
+- [x] 도서 검색 엔진 도서관 정보나루(srchBooks·srchDtlList) + 국립중앙도서관(NL) 하이브리드 전환 확인

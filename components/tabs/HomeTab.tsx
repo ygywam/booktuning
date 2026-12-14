@@ -16,7 +16,7 @@ interface HomeTabProps {
   searching: boolean;
   searchResults: any[];
   onClearSearchResults: () => void;
-  searchApiType: 'aladin' | 'kakao' | 'naver';
+  searchApiType: 'aladin' | 'data4library' | 'naver';
   onSearch: () => void;
   onSelectSearchResult: (book: any) => void;
   onOpenManualBook: () => void;
@@ -271,8 +271,8 @@ export default function HomeTab({
   }, [myLogs, myInsights, myBooks, books]);
 
   const engineLabel =
-    searchApiType === 'kakao'
-      ? '카카오+국립중앙도서관'
+    searchApiType === 'data4library'
+      ? '도서관 정보나루+국립중앙도서관'
       : searchApiType === 'aladin'
       ? '알라딘(종료)'
       : '네이버(종료)';
@@ -471,18 +471,18 @@ export default function HomeTab({
         </button>
       </section>
 
-      {/* 검색 엔진 현황 알림 배지 (알라딘/네이버 서비스 종료 및 카카오+국립중앙도서관 표준 안내) */}
+      {/* 검색 엔진 현황 알림 배지 (도서관 정보나루+국립중앙도서관 표준 안내) */}
       <div className="flex flex-wrap items-center justify-between gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50/80 border border-amber-200/70 text-[11px] text-stone-600">
         <div className="flex items-center gap-1.5 flex-wrap">
           <span className="font-extrabold text-amber-900 bg-amber-200/80 px-2 py-0.5 rounded-full text-[10px]">
             표준 검색
           </span>
           <span className="text-stone-700">
-            <strong>카카오 도서 검색</strong>(표지·서지정보) + <strong>국립중앙도서관</strong>(총 쪽수 자동 연동)
+            <strong>도서관 정보나루</strong>(표지·서지·책소개) + <strong>국립중앙도서관</strong>(총 쪽수 자동 연동)
           </span>
         </div>
         <span className="text-[10px] text-stone-400">
-          ※ 알라딘(2026.10.30) · 네이버(2026.07.31) 도서 검색 API 서비스 공식 종료
+          ※ 카카오(종료 예정) · 알라딘(2026.10.30) · 네이버(2026.07.31) 도서 검색 API 종료
         </span>
       </div>
 
@@ -495,7 +495,7 @@ export default function HomeTab({
                 검색 결과 ({searchResults.length}권)
               </h3>
               <p className="text-[11px] text-amber-800 font-medium">
-                💡 카카오 도서 검색 결과에 국립중앙도서관(NL) 서지정보 쪽수가 자동 매핑되어 표시됩니다.
+                💡 도서관 정보나루 검색 결과에 국립중앙도서관(NL) 서지정보 쪽수가 자동 매핑되어 표시됩니다.
               </p>
             </div>
             <button type="button" className="ghost-button text-xs py-1 px-2.5" onClick={onClearSearchResults}>

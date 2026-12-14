@@ -7,8 +7,8 @@ import { AiProvider, AiStatusInfo } from '@/lib/types';
 interface AppInfoModalsProps {
   theme: string;
   onChangeTheme: (t: string) => void;
-  searchApiType: 'aladin' | 'kakao' | 'naver';
-  onChangeSearchApiType: (t: 'aladin' | 'kakao' | 'naver') => void;
+  searchApiType: 'aladin' | 'data4library' | 'naver';
+  onChangeSearchApiType: (t: 'aladin' | 'data4library' | 'naver') => void;
   aiProvider: AiProvider;
   onChangeAiProvider: (p: AiProvider) => void;
   aiStatus: AiStatusInfo | null;
@@ -96,9 +96,9 @@ export default function AppInfoModals({
                 <div className="space-y-2">
                   {[
                     {
-                      id: 'kakao',
-                      title: '카카오 도서 + 국립중앙도서관 쪽수 (표준 추천)',
-                      sub: '카카오 표지·서지정보와 국립중앙도서관(NL) 쪽수 자동 추출 하이브리드 연동',
+                      id: 'data4library',
+                      title: '도서관 정보나루 + 국립중앙도서관 쪽수 (표준 추천)',
+                      sub: '정보나루(srchBooks·srchDtlList) 표지·책소개와 국립중앙도서관(NL) 쪽수 자동 추출 하이브리드 연동',
                       isStandard: true,
                       disabled: false,
                     },
@@ -238,7 +238,7 @@ export default function AppInfoModals({
                     <strong>Google LLC (Gemini API)</strong>: 책 본문 사진 OCR 텍스트 자동 추출 (구글 모델 학습에 이용되지 않는 전용 기업용 API 규격 준수).
                   </li>
                   <li>
-                    <strong>Kakao Corp. & 국립중앙도서관</strong>: 도서 검색 시 입력된 도서명 및 ISBN을 바탕으로 표지 이미지와 총 페이지 수 서지정보 연동 (개인 식별정보 전송 없음).
+                    <strong>도서관 정보나루(Data4Library) & 국립중앙도서관</strong>: 도서 검색 시 입력된 도서명 및 ISBN을 바탕으로 표지 이미지, 책소개, 총 페이지 수 서지정보 연동 (개인 식별정보 전송 없음).
                   </li>
                 </ul>
               </div>
@@ -366,7 +366,8 @@ export default function AppInfoModals({
                 <ul className="list-disc pl-4 space-y-0.5 text-stone-600">
                   <li><strong>Notion API</strong>: Notion Labs, Inc. API Terms 준수 (공유 서재 4대 DB 양방향 실시간 동기화)</li>
                   <li><strong>Google Gemini API</strong>: Google APIs Terms of Service 준수 (책 본문 사진 OCR 텍스트 자동 추출)</li>
-                  <li><strong>카카오 도서 검색 API & 국립중앙도서관 서지정보 Open API</strong>: Kakao Corp. 오픈API 및 국립중앙도서관 공공데이터 이용조건 준수 (표지·서지정보 및 쪽수 자동 추출 하이브리드 표준 연동)</li>
+                  <li><strong>도서관 정보나루(Data4Library) & 국립중앙도서관 서지정보 Open API</strong>: 공공도서관 빅데이터 플랫폼(srchBooks·srchDtlList) 및 국립중앙도서관 공공데이터 이용조건 준수 (표지·책소개·쪽수 자동 추출 하이브리드 표준 연동)</li>
+                  <li><strong>카카오 도서 검색 API</strong>: Kakao Corp. 오픈API (서비스 종료 예정에 따라 도서관 정보나루로 전환 완료)</li>
                   <li><strong>알라딘 도서 검색 Open API</strong>: (주)알라딘커뮤니케이션 TTB API (2026.10.30 서비스 공식 종료 고지)</li>
                   <li><strong>네이버 검색 API</strong>: NAVER Corp. 오픈API (2026.07.31 서비스 공식 종료 고지)</li>
                 </ul>

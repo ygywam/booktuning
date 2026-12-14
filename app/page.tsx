@@ -53,9 +53,9 @@ export default function Home() {
   const [allInsights, setAllInsights] = useState<InsightLog[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // 4. 도서 검색 상태 (카카오 표준 / 알라딘·네이버 종료 고지)
+  // 4. 도서 검색 상태 (도서관 정보나루+국립중앙도서관 표준 / 카카오·알라딘·네이버 종료 고지)
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchApiType, setSearchApiType] = useState<'kakao' | 'aladin' | 'naver'>('kakao');
+  const [searchApiType, setSearchApiType] = useState<'data4library' | 'aladin' | 'naver'>('data4library');
   const [searching, setSearching] = useState(false);
   const [searchResults, setSearchResults] = useState<any[]>([]);
 
@@ -156,8 +156,11 @@ export default function Home() {
       setTheme(savedTheme);
       document.body.className = savedTheme;
 
-      if (savedSearchApi && ['kakao', 'aladin', 'naver'].includes(savedSearchApi)) {
-        setSearchApiType(savedSearchApi);
+      if (savedSearchApi && ['data4library', 'aladin', 'naver'].includes(savedSearchApi)) {
+        setSearchApiType(savedSearchApi as 'data4library' | 'aladin' | 'naver');
+      } else if (savedSearchApi === 'kakao') {
+        setSearchApiType('data4library');
+        localStorage.setItem('search_api_type', 'data4library');
       }
       if (savedAiProvider && savedAiProvider === 'gemini') {
         setAiProvider('gemini');
@@ -366,7 +369,7 @@ export default function Home() {
     localStorage.setItem('ai_provider', newProvider);
   };
 
-  const changeSearchApiType = (newApi: 'kakao' | 'aladin' | 'naver') => {
+  const changeSearchApiType = (newApi: 'data4library' | 'aladin' | 'naver') => {
     setSearchApiType(newApi);
     localStorage.setItem('search_api_type', newApi);
   };

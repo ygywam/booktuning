@@ -226,3 +226,8 @@
 - [x] 일지/문장 등록 API(`/api/logs`, `/api/insights`) 및 프론트엔드(`app/page.tsx`)에서 기록의 `소속학급`을 반드시 원본 도서의 `소속학급`만 따르도록 수정 (교사 개인 책 기록 학급 ID 오염 방지)
 - [x] 타임라인 API(`/api/timeline`)에서 글로벌 피드 학급 판별 기준을 원본 도서의 `소속학급` 최우선으로 변경하고 아카이브된 도서의 고아 기록 차단
 - [x] 홈 탭(`HomeTab.tsx`)과 피드 탭(`FeedTab.tsx`)에서 현재 서재의 도서 목록에 존재하는 책의 기록만 표시하도록 이중 가드 적용
+
+## 28단계: 도서 검색 엔진 도서관 정보나루(Data4Library) + 국립중앙도서관(NL) 하이브리드 전환 (완료)
+- [x] `/api/search-books` 내 카카오 검색을 도서관 정보나루(`srchBooks` 목록 + `srchDtlList` 책소개/표지 + NL 쪽수 병렬 조회) 하이브리드 방식으로 교체 (`DATA4LIBRARY_API_KEY`)
+- [x] 프론트엔드(`app/page.tsx`, `HomeTab.tsx`, `AppInfoModals.tsx`, `SpotlightTutorial.tsx`) 검색 엔진 타입·배지·설정·저작권/개인정보 안내 전면 갱신 (기존 `kakao` 캐시 자동 마이그레이션 포함)
+- [x] `.env.example`, `README.md`, `PROJECT.md`, `docs/DECISIONS.md` 문서 최신화 및 프로덕션 빌드 검증 후 GitHub 푸시 완료

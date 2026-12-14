@@ -16,7 +16,7 @@
 
 ### 1. 🗂️ 개인 대시보드 4대 탭 구조 (v4.4 신규)
 - 🏠 **홈**:
-  - **표준 알약 검색바**: 카카오 도서 검색 + 국립중앙도서관(NL) 쪽수 자동 매핑 및 수동 직접 등록 지원
+  - **표준 알약 검색바**: 도서관 정보나루(`srchBooks`·`srchDtlList`) + 국립중앙도서관(NL) 쪽수 자동 매핑 및 수동 직접 등록 지원
   - **지금 읽는 책**: 미완독 도서 카드와 세그먼트 프로그레스 바로 진도율 직관 표시
   - **월 독서기록 달력**: 7열 달력 그리드와 일자별 독서 기록 팝오버, 월간 요약 통계(기록 일수·누적 쪽수·완독 권수) 및 이번 달 완독 목표
   - **최근 독서기록**: 가장 최근 작성된 일지와 문장 수집을 카드 형태로 미리보기
@@ -56,7 +56,7 @@
 - **Backend**: Next.js Serverless Route Handlers (`app/api/*`)
 - **Database**: Notion Database (`@notionhq/client` v2.2)
 - **AI Vision OCR**: Google Gemini Vision (`gemini-3.5-flash-lite`)
-- **Book Search**: Kakao Books API, 국립중앙도서관 오픈API
+- **Book Search**: 도서관 정보나루(Data4Library) Open API, 국립중앙도서관(NL) 서지정보 오픈API
 - **Deployment**: Vercel (클라우드 무중단 자동 배포)
 
 ---
@@ -100,7 +100,7 @@
 | `NOTION_CLASS_DB_ID` | 노션 학급 데이터베이스 32자리 ID (학급 초대코드·분리 기능용) | 권장 (학급 운영 시) |
 | `GEMINI_API_KEY` | [Google AI Studio](https://aistudio.google.com/app/apikey) 무료 API 키 (책 사진 본문 OCR용) | **선택 (OCR 사용 시)** |
 | `GEMINI_MODEL` | 사용할 Gemini 모델 ID (기본값: `gemini-3.5-flash-lite`) | 선택 |
-| `KAKAO_REST_API_KEY` | [카카오 Developers](https://developers.kakao.com/) REST API 키 | 권장 (도서검색) |
+| `DATA4LIBRARY_API_KEY` | [도서관 정보나루](https://www.data4library.kr/) Open API 인증키 (`srchBooks`·`srchDtlList`) | 권장 (도서검색) |
 | `NL_API_KEY` | [국립중앙도서관](https://www.nl.go.kr/) 오픈API 인증키 | 선택 (쪽수 연동) |
 | `NEXT_PUBLIC_NOTION_DATABASE_URL` | 푸터의 '노션 데이터베이스 열기 ↗' 바로가기 링크 (미입력 시 버튼 숨김) | 선택 (개인정보 보호) |
 | `NEXT_PUBLIC_SCHOOL_NAME` | 우리 학교 이름 (예: `서울외고`). 설정 시 앱 이름이 `서울외고 북튜닝`으로 자동 브랜딩 | **선택 (학교별 배포)** |
@@ -123,7 +123,7 @@
      - 경기중학교: `booktuning-gg.vercel.app`
    - 이렇게 세팅하면 학생들과 학부모, 동료 교사들이 주소를 보았을 때 학교 공식 독서 플랫폼으로 친근하고 신뢰감 있게 인식합니다.
 
-> 💡 **검색 서비스 안내**: 알라딘(2026.10.30 종료) 및 네이버(2026.07.31 종료) 도서 검색 API는 서비스 공식 종료에 따라 설정에서 비활성화되어 있으며, 카카오 도서 검색과 국립중앙도서관(NL) 총 페이지수 자동 매핑 엔진이 기본 표준으로 작동합니다.
+> 💡 **검색 서비스 안내**: 카카오(종료 예정)·알라딘(2026.10.30 종료)·네이버(2026.07.31 종료) 도서 검색 API를 대신해 **도서관 정보나루(`srchBooks`·`srchDtlList`)와 국립중앙도서관(NL) 총 페이지수 자동 매핑 하이브리드 엔진**이 기본 표준으로 작동합니다.
 
 ---
 
@@ -159,7 +159,7 @@ npm run dev
 | **입장 화면** | Three.js WebGL 파동 셰이더 (`web-gl-shader.tsx`) | [designali-in](https://designali.in) | MIT License |
 | **입장 화면** | 리퀴드 글래스 버튼 (`liquid-glass-button.tsx`) | [designali-in](https://designali.in) | MIT License |
 | **서재 & 개발로그** | macOS Dock 스타일 휠 캐러셀 및 피시아이 인터랙션 | Apple macOS Dock 인터랙션 패턴 및 북튜닝 커스텀 | Custom CSS/JS |
-| **도서 검색** | 카카오 도서 검색 API (표지·서지정보) | Kakao Corp. | Kakao Open API Terms |
+| **도서 검색** | 도서관 정보나루 Open API (표지·서지·책소개) | 국립중앙도서관 / 도서관 정보나루 | 공공데이터 이용조건 (영리목적·재배포 금지) |
 | **서지 쪽수** | 국립중앙도서관(NL) 서지정보 오픈API | 국립중앙도서관 (대한민국 정부) | 공공데이터 활성화 공공누리 |
 | **AI 비전 OCR** | Gemini Vision OCR (`gemini-3.5-flash-lite`) | Google DeepMind | Google AI Studio Terms |
 | **백엔드 SDK** | Notion Client SDK (`@notionhq/client`) | Notion Labs, Inc. | MIT License |

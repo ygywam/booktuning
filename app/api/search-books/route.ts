@@ -33,39 +33,67 @@ async function fetchTotalPagesFromNL(isbn: string, nlKey?: string): Promise<numb
   return 0;
 }
 
-// 2. 카카오 도서 검색
-async function searchKakao(query: string, kakaoKey: string, nlKey?: string) {
+// 2. 도서관 정보나루(Data4Library) + 국립중앙도서관(NL) 하이브리드 도서 검색
+async function fetchDetailFromData4Library(isbn13: string, authKey: string): Promise<{ description: string; coverUrl: string }> {
+  if (!isbn13 || !authKey) return { description: '', coverUrl: '' };
+  try {
+    const url = `http://data4library.kr/api/srchDtlList?authKey=${encodeURIComponent(authKey)}&isbn13=${encodeURIComponent(isbn13)}&loaninfoYN=N&format=json`;
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(4000),
+      next: { revalidate: 3600 },
+    });
+    if (!res.ok) return { description: '', coverUrl: '' };
+    const data = await res.json();
+    const book = data?.response?.detail?.[0]?.book;
+    return {
+      description: String(book?.description || '').trim(),
+      coverUrl: String(book?.bookImageURL || '').trim(),
+    };
+  } catch {
+    return { description: '', coverUrl: '' };
+  }
+}
+
+async function searchData4Library(query: string, authKey: string, nlKey?: string) {
   const isIsbn = /^[0-9Xx-]{10,17}$/.test(query.replace(/\s/g, ''));
-  const cleanQuery = query.replace(/-/g, '');
+  const cleanQuery = query.replace(/-/g, '').trim();
   const url = isIsbn
-    ? `https://dapi.kakao.com/v3/search/book?target=isbn&query=${encodeURIComponent(cleanQuery)}`
-    : `https://dapi.kakao.com/v3/search/book?target=title&query=${encodeURIComponent(query)}&size=10`;
+    ? `http://data4library.kr/api/srchBooks?authKey=${encodeURIComponent(authKey)}&isbn13=${encodeURIComponent(cleanQuery)}&pageNo=1&pageSize=10&format=json`
+    : `http://data4library.kr/api/srchBooks?authKey=${encodeURIComponent(authKey)}&keyword=${encodeURIComponent(query)}&pageNo=1&pageSize=10&format=json`;
 
   const res = await fetch(url, {
-    headers: { Authorization: `KakaoAK ${kakaoKey}` },
+    signal: AbortSignal.timeout(6000),
   });
-  if (!res.ok) throw new Error(`카카오 API 통신 에러 (${res.status})`);
+  if (!res.ok) throw new Error(`도서관 정보나루 API 통신 에러 (${res.status})`);
 
   const data = await res.json();
-  const rawDocuments = data.documents || [];
+  if (data?.response?.error) {
+    throw new Error(`도서관 정보나루 API 오류: ${data.response.error}`);
+  }
+
+  const rawDocs = data?.response?.docs || [];
 
   return Promise.all(
-    rawDocuments.map(async (item: any) => {
-      const firstIsbn = (item.isbn || '').split(' ')[0] || '';
-      let totalPages = 0;
-      if (firstIsbn && nlKey) {
-        totalPages = await fetchTotalPagesFromNL(firstIsbn, nlKey);
-      }
+    rawDocs.map(async (entry: any) => {
+      const item = entry?.doc || entry || {};
+      const isbn13 = String(item.isbn13 || '').replace(/[^0-9X]/gi, '').trim();
+
+      // srchDtlList(책소개 보강)와 국립중앙도서관(쪽수 보강)을 병렬로 안전 조회
+      const [detail, totalPages] = await Promise.all([
+        isbn13 ? fetchDetailFromData4Library(isbn13, authKey) : Promise.resolve({ description: '', coverUrl: '' }),
+        isbn13 && nlKey ? fetchTotalPagesFromNL(isbn13, nlKey) : Promise.resolve(0),
+      ]);
+
       return {
-        externalId: item.isbn || '',
-        isbn: firstIsbn,
-        title: item.title || '',
-        author: (item.authors || []).join(', '),
-        publisher: item.publisher || '',
+        externalId: isbn13 || String(item.bookDtlUrl || item.bookname || ''),
+        isbn: isbn13,
+        title: String(item.bookname || '').trim(),
+        author: String(item.authors || '').trim(),
+        publisher: String(item.publisher || '').trim(),
         totalPages,
-        coverUrl: item.thumbnail || '',
-        source: '카카오 + 국립중앙도서관',
-        description: item.contents || '',
+        coverUrl: detail.coverUrl || String(item.bookImageURL || '').trim(),
+        source: '도서관 정보나루 + 국립중앙도서관',
+        description: detail.description || '',
       };
     })
   );
@@ -195,13 +223,13 @@ async function searchNaver(query: string, clientId: string, clientSecret: string
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const query = searchParams.get('query');
-  const type = searchParams.get('type') || 'kakao'; // kakao, aladin, naver
+  const type = searchParams.get('type') || 'data4library'; // data4library, aladin, naver
 
   if (!query) {
     return NextResponse.json({ ok: false, error: '검색어를 입력해 주세요.' }, { status: 400 });
   }
 
-  const kakaoKey = process.env.KAKAO_REST_API_KEY;
+  const data4libraryKey = process.env.DATA4LIBRARY_API_KEY;
   const aladinKey = process.env.ALADIN_API_KEY;
   const naverId = process.env.NAVER_CLIENT_ID;
   const naverSecret = process.env.NAVER_CLIENT_SECRET;
@@ -221,11 +249,11 @@ export async function GET(request: Request) {
       }
       books = await searchNaver(query, naverId, naverSecret, nlKey);
     } else {
-      // 기본값: 카카오 + 국립중앙도서관 쪽수 하이브리드
-      if (!kakaoKey) {
-        return NextResponse.json({ ok: false, error: 'KAKAO_REST_API_KEY 환경변수가 설정되지 않았습니다.' }, { status: 400 });
+      // 기본값: 도서관 정보나루(srchBooks·srchDtlList) + 국립중앙도서관(NL) 쪽수 하이브리드
+      if (!data4libraryKey) {
+        return NextResponse.json({ ok: false, error: 'DATA4LIBRARY_API_KEY 환경변수가 설정되지 않았습니다.' }, { status: 400 });
       }
-      books = await searchKakao(query, kakaoKey, nlKey);
+      books = await searchData4Library(query, data4libraryKey, nlKey);
     }
 
     return NextResponse.json({ ok: true, books });
