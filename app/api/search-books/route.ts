@@ -10,7 +10,10 @@ async function fetchTotalPagesFromNL(isbn: string, nlKey?: string): Promise<numb
 
   try {
     const url = `https://www.nl.go.kr/seoji/SearchApi.do?cert_key=${encodeURIComponent(nlKey)}&result_style=json&page_no=1&page_size=5&isbn=${encodeURIComponent(cleanIsbn)}`;
-    const res = await fetch(url, { next: { revalidate: 3600 } });
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(3500),
+      next: { revalidate: 3600 },
+    });
     if (!res.ok) return 0;
 
     const data = await res.json();
@@ -39,7 +42,7 @@ async function fetchDetailFromData4Library(isbn13: string, authKey: string): Pro
   try {
     const url = `http://data4library.kr/api/srchDtlList?authKey=${encodeURIComponent(authKey)}&isbn13=${encodeURIComponent(isbn13)}&loaninfoYN=N&format=json`;
     const res = await fetch(url, {
-      signal: AbortSignal.timeout(4000),
+      signal: AbortSignal.timeout(3500),
       next: { revalidate: 3600 },
     });
     if (!res.ok) return { description: '', coverUrl: '' };
@@ -54,15 +57,16 @@ async function fetchDetailFromData4Library(isbn13: string, authKey: string): Pro
   }
 }
 
-async function searchData4Library(query: string, authKey: string, nlKey?: string) {
-  const isIsbn = /^[0-9Xx-]{10,17}$/.test(query.replace(/\s/g, ''));
-  const cleanQuery = query.replace(/-/g, '').trim();
-  const url = isIsbn
-    ? `http://data4library.kr/api/srchBooks?authKey=${encodeURIComponent(authKey)}&isbn13=${encodeURIComponent(cleanQuery)}&pageNo=1&pageSize=10&format=json`
-    : `http://data4library.kr/api/srchBooks?authKey=${encodeURIComponent(authKey)}&keyword=${encodeURIComponent(query)}&pageNo=1&pageSize=10&format=json`;
-
+// srchBooks 단일 파라미터 호출 헬퍼 (keyword가 아닌 title/author 기준 검색 지원)
+async function fetchData4LibraryBooks(
+  paramName: 'isbn13' | 'title' | 'author' | 'keyword',
+  value: string,
+  authKey: string,
+  pageSize = 10
+): Promise<any[]> {
+  const url = `http://data4library.kr/api/srchBooks?authKey=${encodeURIComponent(authKey)}&${paramName}=${encodeURIComponent(value)}&pageNo=1&pageSize=${pageSize}&format=json`;
   const res = await fetch(url, {
-    signal: AbortSignal.timeout(6000),
+    signal: AbortSignal.timeout(5000),
   });
   if (!res.ok) throw new Error(`도서관 정보나루 API 통신 에러 (${res.status})`);
 
@@ -71,7 +75,51 @@ async function searchData4Library(query: string, authKey: string, nlKey?: string
     throw new Error(`도서관 정보나루 API 오류: ${data.response.error}`);
   }
 
-  const rawDocs = data?.response?.docs || [];
+  return Array.isArray(data?.response?.docs) ? data.response.docs : [];
+}
+
+async function searchData4Library(query: string, authKey: string, nlKey?: string) {
+  const trimmedQuery = query.trim();
+  const isIsbn = /^[0-9Xx-]{10,17}$/.test(trimmedQuery.replace(/\s/g, ''));
+  const cleanQuery = trimmedQuery.replace(/-/g, '').trim();
+
+  let rawDocs: any[] = [];
+
+  if (isIsbn) {
+    rawDocs = await fetchData4LibraryBooks('isbn13', cleanQuery, authKey, 10);
+  } else {
+    // 제목(title) + 저자(author)를 병렬 조회하여 제목 우선 병합 및 중복 제거
+    const [titleResult, authorResult] = await Promise.allSettled([
+      fetchData4LibraryBooks('title', trimmedQuery, authKey, 10),
+      fetchData4LibraryBooks('author', trimmedQuery, authKey, 5),
+    ]);
+
+    if (titleResult.status === 'rejected' && authorResult.status === 'rejected') {
+      throw titleResult.reason;
+    }
+
+    const titleDocs = titleResult.status === 'fulfilled' ? titleResult.value : [];
+    const authorDocs = authorResult.status === 'fulfilled' ? authorResult.value : [];
+
+    const seen = new Set<string>();
+    const mergedDocs: any[] = [];
+    for (const entry of [...titleDocs, ...authorDocs]) {
+      const item = entry?.doc || entry || {};
+      const isbn13 = String(item.isbn13 || '').replace(/[^0-9X]/gi, '').trim();
+      const dedupKey = isbn13 || `${String(item.bookname || '').trim()}|${String(item.authors || '').trim()}`;
+      if (!dedupKey || seen.has(dedupKey)) continue;
+      seen.add(dedupKey);
+      mergedDocs.push(entry);
+      if (mergedDocs.length >= 10) break;
+    }
+
+    // 제목/저자 결과가 모두 0건인 경우에만 keyword 검색으로 폴백
+    if (mergedDocs.length === 0) {
+      rawDocs = await fetchData4LibraryBooks('keyword', trimmedQuery, authKey, 10);
+    } else {
+      rawDocs = mergedDocs;
+    }
+  }
 
   return Promise.all(
     rawDocs.map(async (entry: any) => {
