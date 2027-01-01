@@ -63,6 +63,9 @@ export async function GET() {
           readPages: props['이번에 읽은 페이지(숫자)']?.number || 0,
           note: (props['독서 감상록']?.rich_text || []).map((t: any) => t.plain_text).join(''),
           visibility: VISIBILITY_LABELS[vis],
+          teacherFeedback: (props['교사피드백']?.rich_text || []).map((t: any) => t.plain_text).join(''),
+          readingQuestion: (props['독서질문']?.rich_text || []).map((t: any) => t.plain_text).join(''),
+          studentReply: (props['학생답변']?.rich_text || []).map((t: any) => t.plain_text).join(''),
           createdAt: page.created_time,
         });
       });
@@ -87,6 +90,9 @@ export async function GET() {
           page: (props['페이지']?.rich_text || []).map((t: any) => t.plain_text).join(''),
           notes: (props['내용']?.title || []).map((t: any) => t.plain_text).join(''),
           visibility: VISIBILITY_LABELS[vis],
+          teacherFeedback: (props['교사피드백']?.rich_text || []).map((t: any) => t.plain_text).join(''),
+          readingQuestion: (props['독서질문']?.rich_text || []).map((t: any) => t.plain_text).join(''),
+          studentReply: (props['학생답변']?.rich_text || []).map((t: any) => t.plain_text).join(''),
           createdAt: page.created_time,
         });
       });

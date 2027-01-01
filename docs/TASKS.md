@@ -264,3 +264,9 @@
 - [x] 교사용 대시보드 API(`/api/classes/dashboard`) 신설 (교사·담당 학급 검증, 전체 페이지네이션, `교사피드백` 사전 호환)
 - [x] 대시보드 모달(`components/TeacherDashboardModal.tsx`) 및 교사 배너 `[📊 독서 대시보드]` 버튼·기록 바로가기 연동
 - [x] 프로덕션 빌드, 집계 단위 테스트 및 권한 HTTP 테스트(8/8 통과) 후 GitHub 푸시
+
+## 34단계: 로드맵 6단계 — 교사 피드백과 교과별 독서 질문 (완료)
+- [x] 타입(`teacherFeedback`, `readingQuestion`, `studentReply`) 및 노션 속성 자동 보강 헬퍼(`ensureFeedbackProperties`) 추가
+- [x] 피드백·질문·답변 API(`/api/feedback`) 신설 (교사·담당 학급 검증, `private` 차단, 학생 본인 이어쓰기 제한)
+- [x] 타임라인·내보내기 API 및 상세 모달 대화형 피드백 박스(`components/RecordFeedbackBox.tsx`, 교과별 5종 질문 프리셋) 연동
+- [x] 프로덕션 빌드 및 HTTP 권한·필드 검증(6/6 통과) 후 GitHub 푸시

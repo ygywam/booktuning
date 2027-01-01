@@ -314,3 +314,25 @@ export async function ensureVisibilityProperty(databaseId: string): Promise<void
     console.warn(`공개범위 속성 자동 추가 건너뜀(${databaseId}):`, err?.message || err);
   }
 }
+
+const ensuredFeedbackDbs = new Set<string>();
+
+/**
+ * 지정한 노션 DB(독서일지/문장수집)에 '교사피드백', '독서질문', '학생답변' 텍스트 속성이 없으면 1회 안전하게 추가
+ */
+export async function ensureFeedbackProperties(databaseId: string): Promise<void> {
+  if (!databaseId || ensuredFeedbackDbs.has(databaseId)) return;
+  try {
+    await notion.databases.update({
+      database_id: databaseId,
+      properties: {
+        '교사피드백': { rich_text: {} },
+        '독서질문': { rich_text: {} },
+        '학생답변': { rich_text: {} },
+      },
+    });
+    ensuredFeedbackDbs.add(databaseId);
+  } catch (err: any) {
+    console.warn(`피드백 속성 자동 추가 건너뜀(${databaseId}):`, err?.message || err);
+  }
+}

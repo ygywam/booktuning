@@ -220,6 +220,9 @@ export async function GET(request: Request) {
         ? logRawLikes.split(',').map((s: string) => s.trim()).filter(Boolean)
         : [];
       const logLikesCount = props['공감수']?.number ?? logLikedUsers.length;
+      const teacherFeedback = (props['교사피드백']?.rich_text || []).map((t: any) => t.plain_text).join('');
+      const readingQuestion = (props['독서질문']?.rich_text || []).map((t: any) => t.plain_text).join('');
+      const studentReply = (props['학생답변']?.rich_text || []).map((t: any) => t.plain_text).join('');
 
       readingLogs.push({
         logId: page.id,
@@ -228,6 +231,9 @@ export async function GET(request: Request) {
         classId: resolvedClassId,
         isStudent: !!isStudent,
         visibility,
+        teacherFeedback,
+        readingQuestion,
+        studentReply,
         likes: logLikesCount,
         likedUsers: logLikedUsers,
         readDate: (props['읽은 날짜']?.title || []).map((t: any) => t.plain_text).join(''),
@@ -284,6 +290,9 @@ export async function GET(request: Request) {
         ? insightRawLikes.split(',').map((s: string) => s.trim()).filter(Boolean)
         : [];
       const insightLikesCount = props['공감수']?.number ?? insightLikedUsers.length;
+      const teacherFeedback = (props['교사피드백']?.rich_text || []).map((t: any) => t.plain_text).join('');
+      const readingQuestion = (props['독서질문']?.rich_text || []).map((t: any) => t.plain_text).join('');
+      const studentReply = (props['학생답변']?.rich_text || []).map((t: any) => t.plain_text).join('');
 
       pageLogs.push({
         pageLogId: page.id,
@@ -292,6 +301,9 @@ export async function GET(request: Request) {
         classId: resolvedClassId,
         isStudent: !!isStudent,
         visibility,
+        teacherFeedback,
+        readingQuestion,
+        studentReply,
         likes: insightLikesCount,
         likedUsers: insightLikedUsers,
         page: (props['페이지']?.rich_text || []).map((t: any) => t.plain_text).join(''),
@@ -418,6 +430,9 @@ export async function GET(request: Request) {
         userId: l.userId,
         classId: l.classId,
         visibility: l.visibility,
+        teacherFeedback: l.teacherFeedback || '',
+        readingQuestion: l.readingQuestion || '',
+        studentReply: l.studentReply || '',
         likes: l.likes || 0,
         likedUsers: l.likedUsers || [],
         createdAt: l.createdAt || '',
@@ -433,6 +448,9 @@ export async function GET(request: Request) {
         userId: p.userId,
         classId: p.classId,
         visibility: p.visibility,
+        teacherFeedback: p.teacherFeedback || '',
+        readingQuestion: p.readingQuestion || '',
+        studentReply: p.studentReply || '',
         likes: p.likes || 0,
         likedUsers: p.likedUsers || [],
         createdAt: p.createdAt || '',

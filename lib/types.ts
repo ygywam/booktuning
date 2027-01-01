@@ -58,6 +58,9 @@ export interface ReadingLog {
   userId?: string;
   classId?: string;
   visibility?: RecordVisibility;
+  teacherFeedback?: string;
+  readingQuestion?: string;
+  studentReply?: string;
   likes?: number;
   likedUsers?: string[];
   createdAt?: string;
@@ -73,6 +76,9 @@ export interface InsightLog {
   userId?: string;
   classId?: string;
   visibility?: RecordVisibility;
+  teacherFeedback?: string;
+  readingQuestion?: string;
+  studentReply?: string;
   likes?: number;
   likedUsers?: string[];
   readDate: string;
@@ -90,6 +96,9 @@ export interface TimelineItem {
   userId?: string;
   classId?: string;
   visibility?: RecordVisibility;
+  teacherFeedback?: string;
+  readingQuestion?: string;
+  studentReply?: string;
   likes?: number;
   likedUsers?: string[];
   createdAt?: string;

@@ -24,6 +24,7 @@ import SpotlightTutorial from '@/components/SpotlightTutorial';
 import AppInfoModals from '@/components/AppInfoModals';
 import ClassManageModal from '@/components/ClassManageModal';
 import TeacherDashboardModal from '@/components/TeacherDashboardModal';
+import RecordFeedbackBox from '@/components/RecordFeedbackBox';
 import { ArrowUp } from 'lucide-react';
 
 export default function Home() {
@@ -2058,6 +2059,25 @@ export default function Home() {
                               <img src={item.imageUrl} alt="첨부 사진" className="w-full h-auto max-h-48 object-cover" />
                             </div>
                           )}
+
+                          {/* 교사 한 줄 의견·교과별 질문 & 학생 생각 이어쓰기 */}
+                          <RecordFeedbackBox
+                            itemId={item.id}
+                            itemType={item.type}
+                            teacherFeedback={item.teacherFeedback}
+                            readingQuestion={item.readingQuestion}
+                            studentReply={item.studentReply}
+                            canTeacherFeedback={Boolean(user?.role === 'teacher' && activeDetailBook.classId)}
+                            canStudentReply={isOwner}
+                            onSaved={(updated) => {
+                              setTimelineItems((prev) =>
+                                prev.map((it) =>
+                                  it.id === item.id && it.type === item.type ? { ...it, ...updated } : it
+                                )
+                              );
+                              fetchGlobalTimeline();
+                            }}
+                          />
 
                           {/* 상세 모달 타임라인 아이템 공감(좋아요) 액션 */}
                           <div className="mt-2.5 pt-1.5 border-t border-stone-100 flex items-center justify-between">
