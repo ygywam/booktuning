@@ -23,6 +23,7 @@ import BottomNav from '@/components/BottomNav';
 import SpotlightTutorial from '@/components/SpotlightTutorial';
 import AppInfoModals from '@/components/AppInfoModals';
 import ClassManageModal from '@/components/ClassManageModal';
+import TeacherDashboardModal from '@/components/TeacherDashboardModal';
 import { ArrowUp } from 'lucide-react';
 
 export default function Home() {
@@ -42,6 +43,7 @@ export default function Home() {
   // 1-1. 학급(Classroom) 상태
   const [currentClass, setCurrentClass] = useState<Classroom | null>(null);
   const [showClassModal, setShowClassModal] = useState(false);
+  const [showTeacherDashboard, setShowTeacherDashboard] = useState(false);
 
   // 1-2. 스크롤 탑 플로팅 버튼 상태
   const [showScrollTop, setShowScrollTop] = useState(false);
@@ -1078,6 +1080,13 @@ export default function Home() {
                           className="!bg-amber-100 hover:!bg-amber-200 !text-amber-900 border !border-amber-300 text-[11px] font-bold py-1 px-2.5 rounded-lg transition cursor-pointer"
                         >
                           📚 교사 모임 서재로
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowTeacherDashboard(true)}
+                          className="!bg-emerald-600 hover:!bg-emerald-700 !text-white text-[11px] font-bold py-1 px-2.5 rounded-lg transition shadow-sm cursor-pointer"
+                        >
+                          📊 독서 대시보드
                         </button>
                         <button
                           type="button"
@@ -2324,6 +2333,24 @@ export default function Home() {
             setCurrentClass(cls);
             fetchBooks(cls.id);
             fetchGlobalTimeline(cls.id);
+          }}
+        />
+      )}
+
+      {/* 6-7. 교사 전용 학급 독서 대시보드 모달 */}
+      {user?.role === 'teacher' && currentClass && (
+        <TeacherDashboardModal
+          isOpen={showTeacherDashboard}
+          onClose={() => setShowTeacherDashboard(false)}
+          classId={currentClass.id}
+          className={currentClass.name}
+          onOpenBookById={(bookId) => {
+            const targetBook = books.find((b) => (b.bookId || b.notionPageId) === bookId);
+            if (targetBook) {
+              openDetail(targetBook);
+            } else {
+              alert('현재 서재 목록에서 해당 도서를 찾을 수 없습니다.');
+            }
           }}
         />
       )}
