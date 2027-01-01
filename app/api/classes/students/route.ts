@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { notion, USER_DB_ID } from '@/lib/notion';
+import { USER_DB_ID, queryAllNotionDatabase } from '@/lib/notion';
 import { getSessionFromRequest, isTeacherOfClass } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
@@ -30,7 +30,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ ok: true, students: [] });
     }
 
-    const queryRes = await notion.databases.query({
+    const studentResults = await queryAllNotionDatabase({
       database_id: USER_DB_ID,
       filter: {
         property: '소속학급',
@@ -40,7 +40,7 @@ export async function GET(request: Request) {
       },
     });
 
-    const students = queryRes.results.map((page: any) => {
+    const students = studentResults.map((page: any) => {
       const props = page.properties;
       const rawNick = props['닉네임']?.title?.[0]?.plain_text || '이름 없음';
       const studentNum = props['학번']?.rich_text?.[0]?.plain_text || '';

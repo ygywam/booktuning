@@ -1,5 +1,14 @@
 import { NextResponse } from 'next/server';
-import { notion, BOOK_DB_ID, LOG_DB_ID, INSIGHT_DB_ID, USER_DB_ID, queryAllNotionDatabase } from '../../../lib/notion';
+import {
+  notion,
+  BOOK_DB_ID,
+  LOG_DB_ID,
+  INSIGHT_DB_ID,
+  USER_DB_ID,
+  queryAllNotionDatabase,
+  queryBooksByClassFilter,
+  queryNotionByRelatedBookIds,
+} from '../../../lib/notion';
 import { getSessionFromRequest, isTeacherOfClass, canManageBookPage } from '../../../lib/session';
 
 export const dynamic = 'force-dynamic';
@@ -15,75 +24,127 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const targetClassId = searchParams.get('classId');
 
-    // 도서 목록 가져오기 (아카이브되지 않은 전체 도서 페이지네이션 조회)
-    const bookResults = await queryAllNotionDatabase({
-      database_id: BOOK_DB_ID,
-      sorts: [{ timestamp: 'created_time', direction: 'descending' }],
-    });
+    // 1. 서버 세션 기반 조회 범위 확정 (타 학급 차단 + 불필요한 전체 조회 방지)
+    let scopedClassId = '';
+    if (!session) {
+      scopedClassId = '';
+    } else if (session.role === 'student') {
+      if (!session.classId) {
+        return NextResponse.json({ ok: true, books: [] });
+      }
+      scopedClassId = session.classId;
+    } else if (session.role === 'teacher') {
+      if (targetClassId && targetClassId !== 'all' && targetClassId !== 'teachers') {
+        const allowed = await isTeacherOfClass(session.id, targetClassId);
+        if (!allowed) {
+          return NextResponse.json({ ok: false, error: '담당 학급의 서재만 열람할 수 있습니다.' }, { status: 403 });
+        }
+        scopedClassId = targetClassId;
+      }
+    }
 
-    // 도서별 진도 및 문장수집 계산용 맵
-    const latestLogByBookId: { [bookId: string]: number } = {};
+    // 2. 범위 내 도서 조회 (학급별 필터 + 전체 페이지네이션)
+    let scopedBookResults: any[] = [];
+    if (scopedClassId) {
+      scopedBookResults = await queryBooksByClassFilter(scopedClassId);
+    } else {
+      // 교사 모임 / 비로그인 공개 도서: 사용자 DB 전체 페이지네이션으로 학생 계정 집합 확보
+      const studentUserIds = new Set<string>();
+      if (USER_DB_ID) {
+        try {
+          const userResults = await queryAllNotionDatabase({
+            database_id: USER_DB_ID,
+          });
+          userResults.forEach((page: any) => {
+            const props = page.properties;
+            const roleName = props['역할']?.select?.name || props['역할']?.status?.name || props['역할']?.rich_text?.[0]?.plain_text || '';
+            const studentNum = props['학번']?.rich_text?.[0]?.plain_text || '';
+            if (roleName.toLowerCase() === 'student' || roleName === '학생' || studentNum.trim() !== '') {
+              studentUserIds.add(page.id);
+            }
+          });
+        } catch (err) {
+          console.warn('사용자 DB 학생 목록 조회 건너뜀:', err);
+        }
+      }
+
+      const allBookResults = await queryAllNotionDatabase({
+        database_id: BOOK_DB_ID,
+        sorts: [{ timestamp: 'created_time', direction: 'descending' }],
+      });
+
+      scopedBookResults = allBookResults.filter((page: any) => {
+        const props = page.properties || {};
+        const userRel = props['사용자']?.relation || props['[북튜닝] 사용자 DB']?.relation || [];
+        const bUserId = userRel[0]?.id || '';
+        const bNick = props['기록자']?.rich_text?.[0]?.plain_text || '';
+        const isStudent = (bUserId && studentUserIds.has(bUserId)) || (bNick && /\(\d{4,6}\)/.test(bNick));
+        return !isStudent;
+      });
+    }
+
+    if (scopedBookResults.length === 0) {
+      return NextResponse.json({ ok: true, books: [] });
+    }
+
+    const scopedBookIds = scopedBookResults.map((page: any) => page.id).filter(Boolean);
+
+    // 3. 범위 도서 ID 기준 독서일지·문장수집 전체 페이지네이션 병렬 롤업 (100건 제한 해제)
+    const maxLogPageByBookId: { [bookId: string]: number } = {};
     const maxInsightPageByBookId: { [bookId: string]: number } = {};
 
-    // 독서일지 DB가 설정되어 있으면 전체 일지를 가져와서 도서별 최신 쪽수 파악
-    if (LOG_DB_ID) {
-      try {
-        const logResponse = await notion.databases.query({
-          database_id: LOG_DB_ID,
-          sorts: [{ timestamp: 'created_time', direction: 'descending' }],
-          page_size: 100,
-        });
+    const [logResults, insightResults] = await Promise.all([
+      LOG_DB_ID
+        ? queryNotionByRelatedBookIds(LOG_DB_ID, scopedBookIds, [
+            { timestamp: 'created_time', direction: 'descending' },
+          ]).catch((err) => {
+            console.warn('독서일지 롤업 계산 건너뜀:', err);
+            return [];
+          })
+        : Promise.resolve([]),
+      INSIGHT_DB_ID
+        ? queryNotionByRelatedBookIds(INSIGHT_DB_ID, scopedBookIds, [
+            { timestamp: 'created_time', direction: 'descending' },
+          ]).catch((err) => {
+            console.warn('문장수집 롤업 계산 건너뜀:', err);
+            return [];
+          })
+        : Promise.resolve([]),
+    ]);
 
-        logResponse.results.forEach((page: any) => {
-          const props = page.properties;
-          const relatedBook = props['관련 책']?.relation?.[0]?.id;
-          const readPages = props['이번에 읽은 페이지(숫자)']?.number || 0;
-          if (relatedBook && !latestLogByBookId[relatedBook]) {
-            latestLogByBookId[relatedBook] = readPages;
-          }
-        });
-      } catch (err) {
-        console.warn('독서일지 롤업 계산 건너뜀:', err);
+    logResults.forEach((page: any) => {
+      const props = page.properties;
+      const relatedBook = props['관련 책']?.relation?.[0]?.id;
+      const readPages = props['이번에 읽은 페이지(숫자)']?.number || 0;
+      if (relatedBook && readPages > (maxLogPageByBookId[relatedBook] || 0)) {
+        maxLogPageByBookId[relatedBook] = readPages;
       }
-    }
+    });
 
-    // 문장수집 DB가 설정되어 있으면 전체 인사이트를 가져와서 도서별 최대 쪽수 파악
-    if (INSIGHT_DB_ID) {
-      try {
-        const insightResponse = await notion.databases.query({
-          database_id: INSIGHT_DB_ID,
-          sorts: [{ timestamp: 'created_time', direction: 'descending' }],
-          page_size: 100,
-        });
-
-        insightResponse.results.forEach((page: any) => {
-          const props = page.properties;
-          const relatedBook = props['관련 책']?.relation?.[0]?.id;
-          const pageStr = props['페이지']?.rich_text[0]?.plain_text || '';
-          const match = pageStr.match(/\d+/g);
-          if (relatedBook && match && match.length > 0) {
-            const pNum = Math.max(...match.map(Number));
-            if (!maxInsightPageByBookId[relatedBook] || pNum > maxInsightPageByBookId[relatedBook]) {
-              maxInsightPageByBookId[relatedBook] = pNum;
-            }
-          }
-        });
-      } catch (err) {
-        console.warn('문장수집 롤업 계산 건너뜀:', err);
+    insightResults.forEach((page: any) => {
+      const props = page.properties;
+      const relatedBook = props['관련 책']?.relation?.[0]?.id;
+      const pageStr = props['페이지']?.rich_text?.[0]?.plain_text || '';
+      const match = pageStr.match(/\d+/g);
+      if (relatedBook && match && match.length > 0) {
+        const pNum = Math.max(...match.map(Number));
+        if (!maxInsightPageByBookId[relatedBook] || pNum > maxInsightPageByBookId[relatedBook]) {
+          maxInsightPageByBookId[relatedBook] = pNum;
+        }
       }
-    }
+    });
 
-    const books = bookResults.map((page: any) => {
+    const filteredBooks = scopedBookResults.map((page: any) => {
       const props = page.properties;
       const totalPages = props['*전체 페이지수']?.number || 0;
-      const readingLogPages = latestLogByBookId[page.id] || 0;
+      const readingLogPages = maxLogPageByBookId[page.id] || 0;
       const insightPage = maxInsightPageByBookId[page.id] || 0;
 
-      // 진도기록과 문장수집 중 더 큰 쪽수를 기준으로 진도율 산출
+      // 진도기록 최대 쪽수와 문장수집 최대 쪽수 중 더 큰 값을 기준으로 진도율 산출
       const readPages = Math.max(readingLogPages, insightPage);
       const progressPercent = totalPages > 0 ? Math.min(100, Math.round((readPages / totalPages) * 100)) : 0;
 
-      const rawLikesStr = props['공감한 사람']?.rich_text[0]?.plain_text || '';
+      const rawLikesStr = props['공감한 사람']?.rich_text?.[0]?.plain_text || '';
       const likedUsers = rawLikesStr
         ? rawLikesStr.split(',').map((s: string) => s.trim()).filter(Boolean)
         : [];
@@ -97,15 +158,15 @@ export async function GET(request: Request) {
       return {
         bookId: page.id,
         notionPageId: page.id,
-        title: props['*책 제목']?.title[0]?.plain_text || props['책 제목']?.title[0]?.plain_text || '제목 없음',
-        author: props['저자']?.rich_text[0]?.plain_text || '미상',
-        publisher: props['출판사']?.rich_text[0]?.plain_text || '',
+        title: props['*책 제목']?.title?.[0]?.plain_text || props['책 제목']?.title?.[0]?.plain_text || '제목 없음',
+        author: props['저자']?.rich_text?.[0]?.plain_text || '미상',
+        publisher: props['출판사']?.rich_text?.[0]?.plain_text || '',
         totalPages,
-        description: props['책소개']?.rich_text[0]?.plain_text || '',
-        nickname: props['기록자']?.rich_text[0]?.plain_text || '익명',
+        description: props['책소개']?.rich_text?.[0]?.plain_text || '',
+        nickname: props['기록자']?.rich_text?.[0]?.plain_text || '익명',
         userId: userRel[0]?.id || '',
         classId: bookClassId,
-        coverUrl: page.cover?.external?.url || props['표지']?.files[0]?.external?.url || '',
+        coverUrl: page.cover?.external?.url || props['표지']?.files?.[0]?.external?.url || '',
         likes: likesCount,
         likedUsers,
         checkbox: props['체크박스']?.checkbox || progressPercent >= 100,
@@ -115,63 +176,6 @@ export async function GET(request: Request) {
         updatedAt: page.last_edited_time,
       };
     });
-
-    // 사용자 DB에서 학생 계정 ID 집합 조회 (교사/학생 도서 완벽 분리용)
-    const studentUserIds = new Set<string>();
-    if (USER_DB_ID) {
-      try {
-        const userRes = await notion.databases.query({
-          database_id: USER_DB_ID,
-          page_size: 100,
-        });
-        userRes.results.forEach((page: any) => {
-          const props = page.properties;
-          const roleName = props['역할']?.select?.name || props['역할']?.status?.name || props['역할']?.rich_text?.[0]?.plain_text || '';
-          const studentNum = props['학번']?.rich_text?.[0]?.plain_text || '';
-          if (roleName.toLowerCase() === 'student' || roleName === '학생' || studentNum.trim() !== '') {
-            studentUserIds.add(page.id);
-          }
-        });
-      } catch (err) {
-        console.warn('사용자 DB 학생 목록 조회 건너뜀:', err);
-      }
-    }
-
-    // 도서가 학생 도서인지 판별 (학생이 등록한 도서)
-    const isStudentBook = (b: any) => {
-      if (b.userId && studentUserIds.has(b.userId)) return true;
-      if (b.nickname && /\(\d{4,6}\)/.test(b.nickname)) return true;
-      return false;
-    };
-
-    // 도서가 교사 도서인지 판별 (교사가 등록한 도서)
-    const isTeacherBook = (b: any) => !isStudentBook(b);
-
-    // 권한 및 학급별 도서 가시성 완전 격리 정책 (서버 세션 기준)
-    let filteredBooks = books;
-
-    if (!session) {
-      // 비로그인(둘러보기): 교사 모임 공개 도서만 반환 (학생 도서 100% 차단)
-      filteredBooks = books.filter((b) => isTeacherBook(b));
-    } else if (session.role === 'student') {
-      // 학생: 클라이언트가 보낸 classId 무시, 반드시 서버 세션 소속 학급 도서만 반환
-      if (!session.classId) {
-        filteredBooks = [];
-      } else {
-        filteredBooks = books.filter((b) => b.classId === session.classId);
-      }
-    } else if (session.role === 'teacher') {
-      // 교사: 특정 학급 조회 시 담당 교사 여부 검증 필수
-      if (targetClassId && targetClassId !== 'all' && targetClassId !== 'teachers') {
-        const allowed = await isTeacherOfClass(session.id, targetClassId);
-        if (!allowed) {
-          return NextResponse.json({ ok: false, error: '담당 학급의 서재만 열람할 수 있습니다.' }, { status: 403 });
-        }
-        filteredBooks = books.filter((b) => b.classId === targetClassId);
-      } else {
-        filteredBooks = books.filter((b) => isTeacherBook(b));
-      }
-    }
 
     return NextResponse.json({ ok: true, books: filteredBooks });
   } catch (error: any) {
@@ -352,14 +356,14 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ ok: false, error: '본인이 등록한 도서 또는 담당 학급 교사만 삭제할 수 있습니다.' }, { status: 403 });
     }
 
-    // 1) 연관된 독서일지와 문장수집 함께 노션에서 아카이브 (휴지통 이동)
+    // 1) 연관된 독서일지와 문장수집 함께 노션에서 아카이브 (100건 이상 전체 페이지네이션)
     if (LOG_DB_ID) {
       try {
-        const relatedLogs = await notion.databases.query({
+        const relatedLogs = await queryAllNotionDatabase({
           database_id: LOG_DB_ID,
           filter: { property: '관련 책', relation: { contains: bookId } },
         });
-        for (const log of relatedLogs.results) {
+        for (const log of relatedLogs) {
           await notion.pages.update({ page_id: log.id, archived: true });
         }
       } catch (e) {
@@ -369,11 +373,11 @@ export async function DELETE(request: Request) {
 
     if (INSIGHT_DB_ID) {
       try {
-        const relatedInsights = await notion.databases.query({
+        const relatedInsights = await queryAllNotionDatabase({
           database_id: INSIGHT_DB_ID,
           filter: { property: '관련 책', relation: { contains: bookId } },
         });
-        for (const ins of relatedInsights.results) {
+        for (const ins of relatedInsights) {
           await notion.pages.update({ page_id: ins.id, archived: true });
         }
       } catch (e) {

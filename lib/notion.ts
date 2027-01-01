@@ -186,3 +186,103 @@ export async function queryAllNotionDatabase(
 
   return results;
 }
+
+/**
+ * 특정 학급 소속 도서만 노션 필터로 전체 페이지네이션 조회 (속성명 차이 시 전체 조회 후 안전 필터링 폴백)
+ */
+export async function queryBooksByClassFilter(classId: string): Promise<any[]> {
+  if (!BOOK_DB_ID || !classId) return [];
+  const sorts: any[] = [{ timestamp: 'created_time', direction: 'descending' }];
+
+  try {
+    return await queryAllNotionDatabase({
+      database_id: BOOK_DB_ID,
+      filter: {
+        property: '소속학급',
+        relation: { contains: classId },
+      },
+      sorts,
+    });
+  } catch (err: any) {
+    console.warn('학급 도서 필터 조회 폴백(전체 조회 후 학급 필터):', err?.message || err);
+    const allBooks = await queryAllNotionDatabase({
+      database_id: BOOK_DB_ID,
+      sorts,
+    });
+    return allBooks.filter((page: any) => {
+      const rel = page?.properties?.['소속학급']?.relation || page?.properties?.['학급']?.relation || [];
+      return rel.some((r: any) => r?.id === classId);
+    });
+  }
+}
+
+/**
+ * 관련 책 ID 배열 기준으로 일지/문장수집 DB를 80개 청크 단위 + 전체 페이지네이션으로 누락 없이 조회
+ */
+export async function queryNotionByRelatedBookIds(
+  databaseId: string,
+  bookIds: string[],
+  sorts?: any[]
+): Promise<any[]> {
+  if (!databaseId) return [];
+  const uniqueIds = Array.from(new Set(bookIds.map((id) => String(id || '').trim()).filter(Boolean)));
+  if (uniqueIds.length === 0) return [];
+
+  const CHUNK_SIZE = 80;
+  const dedupMap = new Map<string, any>();
+
+  for (let i = 0; i < uniqueIds.length; i += CHUNK_SIZE) {
+    const chunk = uniqueIds.slice(i, i + CHUNK_SIZE);
+    const filter: any =
+      chunk.length === 1
+        ? { property: '관련 책', relation: { contains: chunk[0] } }
+        : {
+            or: chunk.map((id) => ({
+              property: '관련 책',
+              relation: { contains: id },
+            })),
+          };
+
+    const chunkResults = await queryAllNotionDatabase({
+      database_id: databaseId,
+      filter,
+      ...(sorts && sorts.length > 0 ? { sorts } : {}),
+    });
+
+    chunkResults.forEach((page: any) => {
+      if (page?.id && !dedupMap.has(page.id)) {
+        dedupMap.set(page.id, page);
+      }
+    });
+  }
+
+  return Array.from(dedupMap.values());
+}
+
+/**
+ * 노션 페이지 본문 블록을 끝까지(100개 제한 해제) 순회 조회하는 공용 헬퍼
+ */
+export async function listAllNotionBlocks(blockId: string, maxPages = 10): Promise<any[]> {
+  if (!blockId) return [];
+  const results: any[] = [];
+  let cursor: string | undefined = undefined;
+  let pageCount = 0;
+
+  while (pageCount < maxPages) {
+    const res: any = await notion.blocks.children.list({
+      block_id: blockId,
+      page_size: 100,
+      ...(cursor ? { start_cursor: cursor } : {}),
+    });
+    if (Array.isArray(res.results)) {
+      results.push(...res.results);
+    }
+    if (!res.has_more || !res.next_cursor) {
+      break;
+    }
+    cursor = res.next_cursor;
+    pageCount += 1;
+  }
+
+  return results;
+}

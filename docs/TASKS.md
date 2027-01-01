@@ -244,3 +244,10 @@
 - [x] 본인 독서기록(도서·일지·문장) JSON 내보내기 API(`/api/users/export`) 및 설정 모달 다운로드 버튼 추가
 - [x] 가입 화면(`LandingGate.tsx`), 개인정보처리방침(`AppInfoModals.tsx`), 서비스 이용약관(`app/terms/page.tsx`), `PROJECT.md`를 실제 동작과 학교 운영 기준으로 전면 일치화
 - [x] 프로덕션 빌드 통과, PIN 해시 단위 테스트 및 `/api/users/export`·`/terms` HTTP 검증 완료 후 GitHub 푸시
+
+## 31단계: 로드맵 3단계 — 학급별 범위 필터 및 100건 이상 조회 누락 방지 (완료)
+- [x] 공용 노션 헬퍼(`queryBooksByClassFilter`, `queryNotionByRelatedBookIds`, `listAllNotionBlocks`) 추가 (`lib/notion.ts`)
+- [x] `/api/books` 범위 확정 후 학급 필터·일지/문장 80개 청크 전체 페이지네이션 및 최대 읽은 쪽수(`Math.max`) 진도 롤업 적용
+- [x] `/api/timeline` 글로벌·개별 도서 조회 및 본문 블록 파싱의 100건 제한 완전 해제
+- [x] `/api/classes`, `/api/classes/students`, `/api/users/migrate`, `/api/books` DELETE 쿼리 전체 페이지네이션 전환
+- [x] 프로덕션 빌드, 250건/120권 모의 검증 및 라이브 HTTP 권한 테스트(10/10 통과) 후 GitHub 푸시

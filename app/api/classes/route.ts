@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { notion, CLASS_DB_ID, USER_DB_ID } from '@/lib/notion';
+import { notion, CLASS_DB_ID, USER_DB_ID, queryAllNotionDatabase } from '@/lib/notion';
 import { getSessionFromRequest } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
@@ -52,7 +52,7 @@ export async function GET() {
       };
     }
 
-    const queryRes = await notion.databases.query({
+    const classResults = await queryAllNotionDatabase({
       database_id: CLASS_DB_ID,
       ...(filterOption ? { filter: filterOption } : {}),
       sorts: [
@@ -63,7 +63,7 @@ export async function GET() {
       ],
     });
 
-    const classes = queryRes.results.map((page: any) => {
+    const classes = classResults.map((page: any) => {
       const props = page.properties;
       const name = props['학급명']?.title?.[0]?.plain_text || '이름 없는 학급';
       const code = props['초대코드']?.rich_text?.[0]?.plain_text || '';

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { notion, USER_DB_ID, BOOK_DB_ID, LOG_DB_ID, INSIGHT_DB_ID } from '../../../../lib/notion';
+import { notion, USER_DB_ID, BOOK_DB_ID, LOG_DB_ID, INSIGHT_DB_ID, queryAllNotionDatabase } from '../../../../lib/notion';
 import { getSessionFromRequest } from '../../../../lib/session';
 
 export const dynamic = 'force-dynamic';
@@ -29,11 +29,11 @@ export async function POST() {
       insightsLinked: 0,
     };
 
-    // 1. 기존 등록된 사용자 목록 확보
-    const userRes = await notion.databases.query({ database_id: USER_DB_ID });
+    // 1. 기존 등록된 사용자 목록 확보 (전체 페이지네이션)
+    const userResults = await queryAllNotionDatabase({ database_id: USER_DB_ID });
     const userMap: { [nick: string]: string } = {}; // 닉네임 -> 사용자 페이지 ID
 
-    userRes.results.forEach((page: any) => {
+    userResults.forEach((page: any) => {
       const nick = page.properties['닉네임']?.title[0]?.plain_text?.trim();
       if (nick) userMap[nick] = page.id;
     });
@@ -74,10 +74,10 @@ export async function POST() {
       return false;
     };
 
-    // 2. 도서 DB 순회 및 관계형 연결
+    // 2. 도서 DB 순회 및 관계형 연결 (전체 페이지네이션)
     if (BOOK_DB_ID) {
-      const booksRes = await notion.databases.query({ database_id: BOOK_DB_ID });
-      for (const page of booksRes.results as any[]) {
+      const booksResults = await queryAllNotionDatabase({ database_id: BOOK_DB_ID });
+      for (const page of booksResults as any[]) {
         const nick = page.properties['기록자']?.rich_text[0]?.plain_text || '기록조율사';
         const userId = await getOrCreateUserId(nick);
         try {
@@ -89,10 +89,10 @@ export async function POST() {
       }
     }
 
-    // 3. 독서일지 DB 순회 및 관계형 연결
+    // 3. 독서일지 DB 순회 및 관계형 연결 (전체 페이지네이션)
     if (LOG_DB_ID) {
-      const logsRes = await notion.databases.query({ database_id: LOG_DB_ID });
-      for (const page of logsRes.results as any[]) {
+      const logsResults = await queryAllNotionDatabase({ database_id: LOG_DB_ID });
+      for (const page of logsResults as any[]) {
         const nick = page.properties['기록자']?.rich_text[0]?.plain_text || '기록조율사';
         const userId = await getOrCreateUserId(nick);
         try {
@@ -104,10 +104,10 @@ export async function POST() {
       }
     }
 
-    // 4. 문장수집 DB 순회 및 관계형 연결
+    // 4. 문장수집 DB 순회 및 관계형 연결 (전체 페이지네이션)
     if (INSIGHT_DB_ID) {
-      const insightsRes = await notion.databases.query({ database_id: INSIGHT_DB_ID });
-      for (const page of insightsRes.results as any[]) {
+      const insightsResults = await queryAllNotionDatabase({ database_id: INSIGHT_DB_ID });
+      for (const page of insightsResults as any[]) {
         const nick = page.properties['기록자']?.rich_text[0]?.plain_text || '기록조율사';
         const userId = await getOrCreateUserId(nick);
         try {

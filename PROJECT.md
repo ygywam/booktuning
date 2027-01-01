@@ -54,3 +54,4 @@
 - [x] 도서 검색 엔진 도서관 정보나루(srchBooks·srchDtlList) + 국립중앙도서관(NL) 하이브리드 전환 확인
 - [x] 서버 HttpOnly 세션 쿠키 인증 및 전 API 역할·학급·소유권 검증(22건 시나리오) 통과 확인
 - [x] PIN `scrypt` 단방향 해시 저장/자동 업그레이드, 본인 기록 JSON 내보내기(`/api/users/export`), 개인정보처리방침·이용약관·가입 안내 현행화 확인
+- [x] 학급별 범위 필터·80개 청크·전체 페이지네이션(`books`, `timeline`, `classes`, `students`, `migrate`) 및 250건 모의 검증 통과 확인
