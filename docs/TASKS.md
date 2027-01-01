@@ -238,3 +238,9 @@
 - [x] 학급 관리(`/api/classes`, `/api/classes/students`, `/api/classes/reset-pin`) 교사·담당 학급 검증 및 학생 목록 평문 PIN 제거
 - [x] 도서·일지·문장·감상문·타임라인·공감·OCR·마이그레이션 API 전체 서버 세션/소유권/학급 격리 검증 적용 (미설정 시 fail-closed)
 - [x] 프로덕션 빌드 통과 및 로컬 역할별(비로그인·위조·학생·교사·로그아웃) 22개 시나리오 HTTP 검증 전원 통과
+
+## 30단계: 로드맵 2단계 — 학생 정보 보호 및 운영 안내 정비 (완료)
+- [x] PIN `scrypt` 랜덤 솔트 단방향 암호화 모듈(`lib/pin.ts`) 신설 및 가입/로그인/초기화/기존 평문 자동 업그레이드 연동
+- [x] 본인 독서기록(도서·일지·문장) JSON 내보내기 API(`/api/users/export`) 및 설정 모달 다운로드 버튼 추가
+- [x] 가입 화면(`LandingGate.tsx`), 개인정보처리방침(`AppInfoModals.tsx`), 서비스 이용약관(`app/terms/page.tsx`), `PROJECT.md`를 실제 동작과 학교 운영 기준으로 전면 일치화
+- [x] 프로덕션 빌드 통과, PIN 해시 단위 테스트 및 `/api/users/export`·`/terms` HTTP 검증 완료 후 GitHub 푸시

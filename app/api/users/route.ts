@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { notion, USER_DB_ID } from '../../../lib/notion';
 import { setSessionCookie } from '../../../lib/session';
+import { hashPin, isHashedPin, verifyPin } from '../../../lib/pin';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,22 +50,26 @@ export async function POST(request: Request) {
       const props = page.properties;
       const storedPin = props['PIN']?.rich_text[0]?.plain_text || '';
 
-      // PIN 검증 (빈 PIN 우회 차단)
-      if (storedPin && storedPin !== cleanPin) {
+      // PIN 검증 (빈 PIN 우회 차단 + 해시/평문 하위 호환)
+      if (storedPin && !verifyPin(cleanPin, storedPin)) {
         return NextResponse.json({
           ok: false,
           error: '입력하신 비밀번호(PIN)가 일치하지 않습니다. 다시 확인해 주세요.',
         }, { status: 401 });
       }
 
-      // PIN이 없던 기존 사용자라면 이번에 입력한 PIN으로 업데이트
-      if (!storedPin && cleanPin) {
-        await notion.pages.update({
-          page_id: page.id,
-          properties: {
-            'PIN': { rich_text: [{ text: { content: cleanPin } }] },
-          },
-        });
+      // PIN이 없거나 평문이던 기존 사용자는 단방향 해시로 저장/업그레이드
+      if ((!storedPin && cleanPin) || (storedPin && cleanPin && !isHashedPin(storedPin))) {
+        try {
+          await notion.pages.update({
+            page_id: page.id,
+            properties: {
+              'PIN': { rich_text: [{ text: { content: hashPin(cleanPin) } }] },
+            },
+          });
+        } catch (migErr: any) {
+          console.warn('사용자 PIN 해시 업그레이드 건너뜀:', migErr.message);
+        }
       }
 
       const rawRole = props['역할']?.select?.name || props['역할']?.status?.name || props['역할']?.rich_text?.[0]?.plain_text || '';
@@ -85,12 +90,12 @@ export async function POST(request: Request) {
       return setSessionCookie(res, loginUser);
     }
 
-    // 2) 신규 사용자 등록 (노션 페이지 생성)
+    // 2) 신규 사용자 등록 (노션 페이지 생성, PIN 단방향 해시 저장)
     const newPage = await notion.pages.create({
       parent: { database_id: USER_DB_ID },
       properties: {
         '닉네임': { title: [{ text: { content: cleanNick } }] },
-        'PIN': { rich_text: [{ text: { content: cleanPin || '0000' } }] },
+        'PIN': { rich_text: [{ text: { content: hashPin(cleanPin || '0000') } }] },
       },
     });
 

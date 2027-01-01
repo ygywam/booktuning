@@ -2138,6 +2138,7 @@ export default function Home() {
         aiStatus={aiStatus}
         notionPageUrl={process.env.NEXT_PUBLIC_NOTION_DATABASE_URL}
         isTeacher={user?.role === 'teacher'}
+        isLoggedIn={Boolean(user)}
         showSettingsModal={showSettingsModal}
         setShowSettingsModal={setShowSettingsModal}
         showDevLogModal={showDevLogModal}

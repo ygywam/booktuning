@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { notion, USER_DB_ID } from '@/lib/notion';
 import { getSessionFromRequest, isTeacherOfClass } from '@/lib/session';
+import { hashPin } from '@/lib/pin';
 
 export const dynamic = 'force-dynamic';
 
@@ -59,11 +60,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, error: '담당 학급에 속한 학생의 PIN만 초기화할 수 있습니다.' }, { status: 403 });
     }
 
-    // 학생 페이지 PIN 업데이트
+    // 학생 페이지 PIN 단방향 해시 업데이트
     await notion.pages.update({
       page_id: studentId,
       properties: {
-        'PIN': { rich_text: [{ text: { content: String(newPin).trim() } }] },
+        'PIN': { rich_text: [{ text: { content: hashPin(String(newPin).trim()) } }] },
       },
     });
 

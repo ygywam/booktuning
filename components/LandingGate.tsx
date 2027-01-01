@@ -374,6 +374,34 @@ export function LandingGate({
                   </label>
                 </div>
 
+                {/* 신규 가입 시 개인정보 수집·이용 안내 요약 */}
+                {mode === 'register' && (
+                  <div className="mt-3.5 p-3 rounded-xl bg-amber-50/90 border border-amber-200 text-[11px] leading-relaxed text-stone-700 space-y-1">
+                    <div className="font-bold text-amber-950">
+                      🔒 {role === 'student' ? '학생 정보 수집·이용 안내' : '교사 정보 수집·이용 안내'}
+                    </div>
+                    {role === 'student' ? (
+                      <p>
+                        학급 서재 운영을 위해 <strong>학번·이름·소속 학급·4자리 PIN(단방향 암호화 저장)</strong>을 처리합니다.
+                        독서일지·문장수집에 첨부한 사진은 노션에 저장되며 OCR 실행 시 Google Gemini로 전송됩니다.
+                        기록은 <strong>소속 학급과 담당 교사</strong>만 열람하며, 설정에서 언제든 내 기록(JSON)을 내려받고 학기말·요청 시 파기할 수 있습니다.
+                      </p>
+                    ) : (
+                      <p>
+                        학급 독서지도 운영을 위해 <strong>성함·역할·담당 학급·4자리 PIN(단방향 암호화 저장)</strong>을 처리하며,
+                        학생 계정의 평문 PIN은 저장하거나 노출하지 않습니다.
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={onOpenPrivacy}
+                      className="!bg-transparent !p-0 !border-0 text-[11px] font-bold text-amber-900 underline cursor-pointer"
+                    >
+                      개인정보처리방침 자세히 보기
+                    </button>
+                  </div>
+                )}
+
                 {/* 제출 버튼: 명확한 고대비 딥 에메랄드 / 포레스트 그린 버튼 */}
                 <div className="mt-5">
                   <button

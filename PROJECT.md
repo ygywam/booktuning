@@ -8,7 +8,7 @@
 - 형태: B 빌드 도구 (Next.js)
 - 기술 스택과 버전: Next.js 14.2.5, React 18.3.1, @notionhq/client 2.2.15, TypeScript 5.5.3, Tailwind CSS 3.4.4, Three.js 0.187, Google Gemini Vision OCR (gemini-3.5-flash-lite)
 - 인터넷 연결 필요 여부: 필수 (Notion API, 도서관 정보나루 API, 국립중앙도서관 API, Google Gemini OCR API)
-- 개인정보 취급 여부: 없음 (활동 닉네임만 표시 및 저장, 주민번호·연락처 등 민감정보 일절 미수집)
+- 개인정보 취급 여부: 있음 (학교 수업용 학생 학번·이름·소속학급·암호화 PIN 저장 — GEMINI.md 8번 및 개인정보처리방침 적용, 주민번호·연락처·이메일 미수집)
 - 검증 방법: `npm run dev` 실행 후 브라우저에서 도서 등록·조회, 진도·인사이트 타임라인, AI 감상문 생성, 노션 DB 실시간 동기화 확인
 - 시작일: 2026-10-21
 
@@ -53,3 +53,4 @@
 - [x] 학급 서재 내 교사 개인 도서 기록 혼입 차단 및 노션 100건 조회 제한 해제(페이지네이션) 확인
 - [x] 도서 검색 엔진 도서관 정보나루(srchBooks·srchDtlList) + 국립중앙도서관(NL) 하이브리드 전환 확인
 - [x] 서버 HttpOnly 세션 쿠키 인증 및 전 API 역할·학급·소유권 검증(22건 시나리오) 통과 확인
+- [x] PIN `scrypt` 단방향 해시 저장/자동 업그레이드, 본인 기록 JSON 내보내기(`/api/users/export`), 개인정보처리방침·이용약관·가입 안내 현행화 확인

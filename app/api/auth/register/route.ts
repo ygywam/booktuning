@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { notion, USER_DB_ID, CLASS_DB_ID, findClassByCode } from '@/lib/notion';
 import { setSessionCookie } from '@/lib/session';
+import { hashPin } from '@/lib/pin';
 
 export const dynamic = 'force-dynamic';
 
@@ -87,10 +88,10 @@ export async function POST(request: Request) {
         console.warn('중복 검사 필터 경고 (속성 확인 필요):', e.message);
       }
 
-      // 학생 페이지 생성
+      // 학생 페이지 생성 (PIN 단방향 해시 저장)
       const userProperties: any = {
         '닉네임': { title: [{ text: { content: `${cleanName} (${cleanStudentNum})` } }] },
-        'PIN': { rich_text: [{ text: { content: cleanPin } }] },
+        'PIN': { rich_text: [{ text: { content: hashPin(cleanPin) } }] },
       };
 
       // 안전하게 선택적 속성 주입
@@ -166,7 +167,7 @@ export async function POST(request: Request) {
 
       const teacherProps: any = {
         '닉네임': { title: [{ text: { content: cleanName } }] },
-        'PIN': { rich_text: [{ text: { content: cleanPin } }] },
+        'PIN': { rich_text: [{ text: { content: hashPin(cleanPin) } }] },
       };
       try {
         teacherProps['역할'] = { select: { name: 'teacher' } };

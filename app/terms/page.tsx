@@ -63,7 +63,7 @@ export default function TermsPage() {
             <ol className="list-decimal pl-5 space-y-1">
               <li><strong>&apos;서비스&apos;</strong>라 함은 노션 데이터베이스와 연동되어 독서 진도 기록, 문장 수집, 도서 검색, 학급 서재 공유 기능을 제공하는 웹 애플리케이션을 의미합니다.</li>
               <li><strong>&apos;이용자&apos;</strong>라 함은 본 약관에 따라 서비스를 이용하는 교사, 학생 및 일반 독서자를 의미합니다.</li>
-              <li><strong>&apos;활동 닉네임 및 PIN&apos;</strong>이라 함은 회원가입 없이 이용자를 식별하고 본인 도서의 수정·삭제 권한을 인증하기 위해 설정하는 닉네임과 4자리 비밀번호를 의미합니다.</li>
+              <li><strong>&apos;계정(학번·이름·PIN)&apos;</strong>이라 함은 학급 서재 이용자를 식별하고 본인 기록의 열람·수정·삭제 권한을 서버에서 인증하기 위해 설정하는 정보(학생: 학번·이름·소속 학급·4자리 PIN, 교사: 성함·역할·4자리 PIN)를 의미합니다.</li>
             </ol>
           </section>
 
@@ -103,7 +103,7 @@ export default function TermsPage() {
           <section className="space-y-2">
             <h2 className="text-base font-bold text-stone-900">제7조 (개인정보 및 독서 기록의 보호)</h2>
             <p>
-              서비스는 주민등록번호, 연락처 등 민감한 개인 식별정보를 일절 수집하지 않으며, 가명(활동 닉네임) 체계를 기반으로 안전하게 운영됩니다. 자세한 사항은 별도의 <Link href="/" className="underline font-semibold text-amber-800">개인정보처리방침</Link>을 따릅니다.
+              서비스는 주민등록번호·연락처·이메일 등 불필요한 민감정보를 수집하지 않으며, 학교 독서 수업 운영을 위해 최소한의 계정 정보(학생: 학번·이름·소속 학급·scrypt 단방향 암호화 PIN, 교사: 성함·역할·암호화 PIN)와 이용자가 작성한 독서 기록·첨부 사진(노션 저장 및 OCR 실행 시 Google Gemini 전송)을 처리합니다. 학급 서재 기록은 소속 학급과 담당 교사만 열람 가능하며, 이용자는 설정 화면에서 언제든 본인 기록을 JSON으로 내려받거나 삭제를 요청할 수 있습니다. 자세한 사항은 홈 화면의 <Link href="/" className="underline font-semibold text-amber-800">개인정보처리방침</Link>을 따릅니다.
             </p>
           </section>
 
@@ -124,7 +124,7 @@ export default function TermsPage() {
 
         {/* 부칙 */}
         <div className="mt-8 pt-6 border-t border-stone-200 text-xs text-stone-500 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>공고일자: 2026년 11월 18일 · 시행일자: 2026년 11월 18일</span>
+          <span>공고일자: 2026년 11월 18일 · 개정일자: 2027년 1월 2일</span>
           <Link href="/" className="text-amber-800 hover:underline font-semibold">
             홈으로 이동 ↗
           </Link>

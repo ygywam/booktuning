@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { notion, USER_DB_ID, findClassById } from '@/lib/notion';
 import { setSessionCookie } from '@/lib/session';
+import { hashPin, isHashedPin, verifyPin } from '@/lib/pin';
 
 export const dynamic = 'force-dynamic';
 
@@ -102,11 +103,25 @@ export async function POST(request: Request) {
       const props = userPage.properties;
       const storedPin = props['PIN']?.rich_text?.[0]?.plain_text || '0000';
 
-      if (storedPin !== cleanPin) {
+      if (!verifyPin(cleanPin, storedPin)) {
         return NextResponse.json({
           ok: false,
           error: '비밀번호(PIN)가 일치하지 않습니다. 기억나지 않으시면 담당 선생님께 비밀번호 초기화를 요청하세요.',
         }, { status: 401 });
+      }
+
+      // 기존 평문 PIN 계정은 로그인 성공 시 자동으로 단방향 해시로 업그레이드
+      if (!isHashedPin(storedPin)) {
+        try {
+          await notion.pages.update({
+            page_id: userPage.id,
+            properties: {
+              'PIN': { rich_text: [{ text: { content: hashPin(cleanPin) } }] },
+            },
+          });
+        } catch (migErr: any) {
+          console.warn('학생 PIN 해시 자동 전환 건너뜀:', migErr.message);
+        }
       }
 
       // 소속 학급 정보 조회
@@ -165,11 +180,25 @@ export async function POST(request: Request) {
 
       const storedPin = props['PIN']?.rich_text?.[0]?.plain_text || '0000';
 
-      if (storedPin !== cleanPin) {
+      if (!verifyPin(cleanPin, storedPin)) {
         return NextResponse.json({
           ok: false,
           error: '비밀번호(PIN)가 일치하지 않습니다. 다시 확인해 주세요.',
         }, { status: 401 });
+      }
+
+      // 기존 평문 PIN 교사 계정은 로그인 성공 시 자동으로 단방향 해시로 업그레이드
+      if (!isHashedPin(storedPin)) {
+        try {
+          await notion.pages.update({
+            page_id: userPage.id,
+            properties: {
+              'PIN': { rich_text: [{ text: { content: hashPin(cleanPin) } }] },
+            },
+          });
+        } catch (migErr: any) {
+          console.warn('교사 PIN 해시 자동 전환 건너뜀:', migErr.message);
+        }
       }
 
       // 소속 학급 정보 확인
