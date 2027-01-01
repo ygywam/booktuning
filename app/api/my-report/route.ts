@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { notion } from '../../../lib/notion';
 import { getSessionFromRequest, isOwnerOfPage } from '../../../lib/session';
+import { formatReportVisibilityMarker, normalizeVisibilityInput } from '../../../lib/visibility';
 
 export async function POST(request: Request) {
   const session = getSessionFromRequest();
@@ -9,7 +10,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { bookId, text } = await request.json();
+    const { bookId, text, visibility } = await request.json();
     const nickname = session.nickname;
 
     if (!bookId || !text) {
@@ -30,6 +31,10 @@ export async function POST(request: Request) {
       }, { status: 403 });
     }
 
+    const isClassScoped = (bookPage.properties?.['소속학급']?.relation || bookPage.properties?.['학급']?.relation || []).length > 0;
+    const normalizedVisibility = normalizeVisibilityInput(visibility, isClassScoped ? 'teacher' : 'class');
+    const visMarker = formatReportVisibilityMarker(normalizedVisibility);
+
     const cleanText = String(text).trim();
     const now = new Date();
     const timeStr = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, '0')}.${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
@@ -49,7 +54,7 @@ export async function POST(request: Request) {
         object: 'block',
         type: 'heading_3',
         heading_3: {
-          rich_text: [{ type: 'text', text: { content: `✍️ 나의 독서 감상문 (${timeStr})${authorStr}` } }],
+          rich_text: [{ type: 'text', text: { content: `✍️ 나의 독서 감상문 (${timeStr}) ${visMarker}${authorStr}` } }],
           color: 'brown_background',
         },
       },
@@ -69,7 +74,12 @@ export async function POST(request: Request) {
       children: blocks,
     });
 
-    return NextResponse.json({ ok: true, message: '나의 감상문이 노션에 저장되었습니다.', text: cleanText });
+    return NextResponse.json({
+      ok: true,
+      message: '나의 감상문이 저장되었습니다.',
+      text: cleanText,
+      visibility: normalizedVisibility,
+    });
   } catch (error: any) {
     console.error('나의 감상문 저장 오류:', error);
     return NextResponse.json({ ok: false, error: error.message }, { status: 500 });

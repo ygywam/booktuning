@@ -1,5 +1,7 @@
 export type UserRole = 'teacher' | 'student';
 
+export type RecordVisibility = 'private' | 'teacher' | 'class';
+
 export interface Classroom {
   id: string; // 노션 학급 페이지 ID
   name: string; // 학급명 (예: 3학년 2반 독서방)
@@ -55,6 +57,7 @@ export interface ReadingLog {
   nickname: string;
   userId?: string;
   classId?: string;
+  visibility?: RecordVisibility;
   likes?: number;
   likedUsers?: string[];
   createdAt?: string;
@@ -69,6 +72,7 @@ export interface InsightLog {
   nickname: string;
   userId?: string;
   classId?: string;
+  visibility?: RecordVisibility;
   likes?: number;
   likedUsers?: string[];
   readDate: string;
@@ -85,6 +89,7 @@ export interface TimelineItem {
   nickname: string;
   userId?: string;
   classId?: string;
+  visibility?: RecordVisibility;
   likes?: number;
   likedUsers?: string[];
   createdAt?: string;

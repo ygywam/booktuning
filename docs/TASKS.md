@@ -251,3 +251,10 @@
 - [x] `/api/timeline` 글로벌·개별 도서 조회 및 본문 블록 파싱의 100건 제한 완전 해제
 - [x] `/api/classes`, `/api/classes/students`, `/api/users/migrate`, `/api/books` DELETE 쿼리 전체 페이지네이션 전환
 - [x] 프로덕션 빌드, 250건/120권 모의 검증 및 라이브 HTTP 권한 테스트(10/10 통과) 후 GitHub 푸시
+
+## 32단계: 로드맵 4단계 — 기록별 공개 범위 선택 및 서버 필터링 (완료)
+- [x] 공용 공개 범위 모듈(`lib/visibility.ts`), 타입(`RecordVisibility`), 노션 `공개범위` Select 속성 자동 보강 헬퍼(`ensureVisibilityProperty`) 추가
+- [x] 독서일지·문장수집·감상문 API(`/api/logs`, `/api/insights`, `/api/my-report`, `/api/like`, `/api/users/export`) 공개 범위 저장·수정·차단 적용
+- [x] 타임라인 API(`/api/timeline`) 서버 응답 단 공개 범위 필터링(본문·사진·최신 감상문 일괄 보호) 및 기존 학급 기록 보수적 기본값(`담당 교사와 공유`) 적용
+- [x] 상세 모달 작성 폼 3단계 선택기, 본인 기록 즉시 변경 `<select>`, 감상문 비공개 안내 박스 및 홈·피드 뱃지 UI 연동
+- [x] 프로덕션 빌드, 12개 권한 매트릭스 + 라이브 API 검증(19/19 통과) 후 GitHub 푸시

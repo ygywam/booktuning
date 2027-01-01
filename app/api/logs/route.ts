@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
-import { notion, LOG_DB_ID, findUserIdByNickname, uploadImageToNotion } from '../../../lib/notion';
+import { notion, LOG_DB_ID, findUserIdByNickname, uploadImageToNotion, ensureVisibilityProperty } from '../../../lib/notion';
 import { getSessionFromRequest, isOwnerOfPage } from '../../../lib/session';
+import { VISIBILITY_LABELS, normalizeVisibilityInput } from '../../../lib/visibility';
 
 // 1. 독서일지 등록 (POST)
 export async function POST(request: Request) {
@@ -10,7 +11,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { bookNotionPageId, readDate, readPages, note, imageUrl } = await request.json();
+    const { bookNotionPageId, readDate, readPages, note, imageUrl, visibility } = await request.json();
     const nickname = session.nickname;
     const userId = session.id;
 
@@ -54,6 +55,9 @@ export async function POST(request: Request) {
     if (resolvedClassId) {
       payload.properties['소속학급'] = { relation: [{ id: resolvedClassId }] };
     }
+
+    const normalizedVisibility = normalizeVisibilityInput(visibility, resolvedClassId ? 'teacher' : 'class');
+    payload.properties['공개범위'] = { select: { name: VISIBILITY_LABELS[normalizedVisibility] } };
 
     // 사용자 DB relation 연결: userId가 없으면 nickname으로 자동 조회
     let targetUserId = userId;
@@ -101,12 +105,23 @@ export async function POST(request: Request) {
     try {
       response = await notion.pages.create(payload);
     } catch (createErr: any) {
+      // 0) '공개범위' 속성이 아직 노션 DB에 없으면 자동 추가 후 재시도
+      if (payload.properties['공개범위'] && LOG_DB_ID) {
+        await ensureVisibilityProperty(LOG_DB_ID);
+        try {
+          response = await notion.pages.create(payload);
+          return NextResponse.json({ ok: true, logId: response.id, visibility: normalizedVisibility });
+        } catch {
+          delete payload.properties['공개범위'];
+        }
+      }
+
       // 1) '소속학급' 속성이 아직 노션 DB에 없는 경우 제거 후 재시도
       if (payload.properties['소속학급']) {
         delete payload.properties['소속학급'];
         try {
           response = await notion.pages.create(payload);
-          return NextResponse.json({ ok: true, logId: response.id });
+          return NextResponse.json({ ok: true, logId: response.id, visibility: normalizedVisibility });
         } catch (retryErr: any) {
           // 2) 사용자 DB 속성명 폴백으로 이어짐
         }
@@ -127,7 +142,7 @@ export async function POST(request: Request) {
       }
     }
 
-    return NextResponse.json({ ok: true, logId: response.id });
+    return NextResponse.json({ ok: true, logId: response.id, visibility: normalizedVisibility });
   } catch (error: any) {
     console.error('진도 기록 저장 오류:', error);
     return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
@@ -142,7 +157,7 @@ export async function PUT(request: Request) {
   }
 
   try {
-    const { logId, readDate, readPages, note } = await request.json();
+    const { logId, readDate, readPages, note, visibility } = await request.json();
 
     if (!logId) {
       return NextResponse.json({ ok: false, error: '수정할 logId가 필요합니다.' }, { status: 400 });
@@ -163,11 +178,24 @@ export async function PUT(request: Request) {
     if (readDate !== undefined) properties['읽은 날짜'] = { title: [{ text: { content: readDate } }] };
     if (readPages !== undefined) properties['이번에 읽은 페이지(숫자)'] = { number: Number(readPages) || 0 };
     if (note !== undefined) properties['독서 감상록'] = { rich_text: [{ text: { content: String(note).substring(0, 1999) } }] };
+    if (visibility !== undefined) {
+      const normalized = normalizeVisibilityInput(visibility, 'teacher');
+      properties['공개범위'] = { select: { name: VISIBILITY_LABELS[normalized] } };
+    }
 
-    await notion.pages.update({
-      page_id: logId,
-      properties,
-    });
+    try {
+      await notion.pages.update({
+        page_id: logId,
+        properties,
+      });
+    } catch (updateErr: any) {
+      if (properties['공개범위'] && LOG_DB_ID) {
+        await ensureVisibilityProperty(LOG_DB_ID);
+        await notion.pages.update({ page_id: logId, properties });
+      } else {
+        throw updateErr;
+      }
+    }
 
     return NextResponse.json({ ok: true, message: '진도 기록이 수정되었습니다.' });
   } catch (error: any) {

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { notion } from '../../../lib/notion';
-import { getSessionFromRequest, canReadBookPage } from '../../../lib/session';
+import { getSessionFromRequest, canReadBookPage, isOwnerOfPage, isTeacherOfClass } from '../../../lib/session';
+import { resolveRecordVisibility, canViewRecordByVisibility } from '../../../lib/visibility';
 
 export async function POST(request: Request) {
   const session = getSessionFromRequest();
@@ -21,12 +22,33 @@ export async function POST(request: Request) {
     const page: any = await notion.pages.retrieve({ page_id: targetPageId });
     const props = page.properties;
 
-    // 대상 페이지의 소속학급 접근 권한 확인 (타 학급 공감 차단)
-    const hasClassRel = (props['소속학급']?.relation || props['학급']?.relation || []).length > 0;
+    // 대상 페이지의 소속학급 및 공개 범위 접근 권한 확인
+    const classRel = props['소속학급']?.relation || props['학급']?.relation || [];
+    const targetClassId = classRel[0]?.id || '';
+    const hasClassRel = classRel.length > 0;
     if (hasClassRel || session.role === 'student') {
       const canAccess = await canReadBookPage(props, session);
       if (!canAccess) {
         return NextResponse.json({ ok: false, error: '다른 학급의 기록에는 공감할 수 없습니다.' }, { status: 403 });
+      }
+    }
+
+    const rawVis = props['공개범위']?.select?.name || '';
+    if (rawVis) {
+      const isOwner = isOwnerOfPage(props, session);
+      const isManagingTeacher =
+        session.role === 'teacher' && Boolean(targetClassId && (await isTeacherOfClass(session.id, targetClassId)));
+      const isSameClassPeer = session.role === 'student' && Boolean(targetClassId && session.classId === targetClassId);
+      const isTeacherLoungeViewer = !targetClassId && session.role === 'teacher';
+      const canView = canViewRecordByVisibility({
+        visibility: resolveRecordVisibility(rawVis, hasClassRel),
+        isOwner,
+        isManagingTeacher,
+        isSameClassPeer,
+        isTeacherLoungeViewer,
+      });
+      if (!canView) {
+        return NextResponse.json({ ok: false, error: '비공개 기록에는 공감할 수 없습니다.' }, { status: 403 });
       }
     }
 

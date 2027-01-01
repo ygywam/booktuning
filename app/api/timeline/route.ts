@@ -10,7 +10,12 @@ import {
   queryNotionByRelatedBookIds,
   listAllNotionBlocks,
 } from '../../../lib/notion';
-import { getSessionFromRequest, isTeacherOfClass, canReadBookPage } from '../../../lib/session';
+import { getSessionFromRequest, isTeacherOfClass, canReadBookPage, isOwnerOfPage } from '../../../lib/session';
+import {
+  resolveRecordVisibility,
+  canViewRecordByVisibility,
+  parseReportVisibilityMarker,
+} from '../../../lib/visibility';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,6 +26,9 @@ export async function GET(request: Request) {
     const bookId = searchParams.get('bookId');
     const classId = searchParams.get('classId');
     const isGlobal = !bookId || bookId === 'all';
+
+    let targetBookClassId = '';
+    let isTargetBookOwner = false;
 
     // 개별 도서 타임라인 조회 시 서버 열람 권한 검증
     if (!isGlobal && bookId) {
@@ -37,6 +45,9 @@ export async function GET(request: Request) {
           { status: session ? 403 : 401 }
         );
       }
+      const bClassRel = bookPage.properties?.['소속학급']?.relation || bookPage.properties?.['학급']?.relation || [];
+      targetBookClassId = bClassRel[0]?.id || '';
+      isTargetBookOwner = session ? isOwnerOfPage(bookPage.properties, session) : false;
     }
 
     // 교사가 특정 학급 피드를 요청한 경우 담당 학급 여부 사전 검증
@@ -177,11 +188,32 @@ export async function GET(request: Request) {
       const bookExists = isGlobal ? bookClassMap.has(relBookId) : true;
       const resolvedClassId = isGlobal
         ? (bookExists ? (bookClassMap.get(relBookId) || '') : '')
-        : (logClassRel[0]?.id || '');
+        : (targetBookClassId || logClassRel[0]?.id || '');
       const logNickname = (props['기록자']?.rich_text || []).map((t: any) => t.plain_text).join('');
       const isStudent = (userRel[0]?.id && studentUserIds.has(userRel[0]?.id)) ||
         (logNickname && /\(\d{4,6}\)/.test(logNickname)) ||
         bookIsStudentMap.get(relBookId) || false;
+
+      const rawVisibility = props['공개범위']?.select?.name || '';
+      const isClassScopedRecord = Boolean(resolvedClassId) || isStudent;
+      const visibility = resolveRecordVisibility(rawVisibility, isClassScopedRecord);
+      const isOwner = session ? isOwnerOfPage(props, session) : false;
+      const isManagingTeacher = session?.role === 'teacher' && Boolean(resolvedClassId);
+      const isSameClassPeer =
+        session?.role === 'student' && Boolean(resolvedClassId && session.classId === resolvedClassId);
+      const isTeacherLoungeViewer = !isClassScopedRecord && (!session || session.role === 'teacher');
+
+      if (
+        !canViewRecordByVisibility({
+          visibility,
+          isOwner,
+          isManagingTeacher,
+          isSameClassPeer,
+          isTeacherLoungeViewer,
+        })
+      ) {
+        return;
+      }
 
       const logRawLikes = props['공감한 사람']?.rich_text?.[0]?.plain_text || '';
       const logLikedUsers = logRawLikes
@@ -195,6 +227,7 @@ export async function GET(request: Request) {
         bookExists,
         classId: resolvedClassId,
         isStudent: !!isStudent,
+        visibility,
         likes: logLikesCount,
         likedUsers: logLikedUsers,
         readDate: (props['읽은 날짜']?.title || []).map((t: any) => t.plain_text).join(''),
@@ -216,11 +249,33 @@ export async function GET(request: Request) {
       const bookExists = isGlobal ? bookClassMap.has(relBookId) : true;
       const resolvedClassId = isGlobal
         ? (bookExists ? (bookClassMap.get(relBookId) || '') : '')
-        : (logClassRel[0]?.id || '');
+        : (targetBookClassId || logClassRel[0]?.id || '');
       const logNickname = (props['기록자']?.rich_text || []).map((t: any) => t.plain_text).join('');
       const isStudent = (userRel[0]?.id && studentUserIds.has(userRel[0]?.id)) ||
         (logNickname && /\(\d{4,6}\)/.test(logNickname)) ||
         bookIsStudentMap.get(relBookId) || false;
+
+      const rawVisibility = props['공개범위']?.select?.name || '';
+      const isClassScopedRecord = Boolean(resolvedClassId) || isStudent;
+      const visibility = resolveRecordVisibility(rawVisibility, isClassScopedRecord);
+      const isOwner = session ? isOwnerOfPage(props, session) : false;
+      const isManagingTeacher = session?.role === 'teacher' && Boolean(resolvedClassId);
+      const isSameClassPeer =
+        session?.role === 'student' && Boolean(resolvedClassId && session.classId === resolvedClassId);
+      const isTeacherLoungeViewer = !isClassScopedRecord && (!session || session.role === 'teacher');
+
+      if (
+        !canViewRecordByVisibility({
+          visibility,
+          isOwner,
+          isManagingTeacher,
+          isSameClassPeer,
+          isTeacherLoungeViewer,
+        })
+      ) {
+        return;
+      }
+
       const fileProp = props['사진']?.files?.[0];
       const imageUrl = fileProp?.file?.url || fileProp?.external?.url || '';
 
@@ -236,6 +291,7 @@ export async function GET(request: Request) {
         bookExists,
         classId: resolvedClassId,
         isStudent: !!isStudent,
+        visibility,
         likes: insightLikesCount,
         likedUsers: insightLikedUsers,
         page: (props['페이지']?.rich_text || []).map((t: any) => t.plain_text).join(''),
@@ -277,16 +333,20 @@ export async function GET(request: Request) {
       }
     }
 
-    // 3. 도서 페이지 본문 블록 파싱 (AI 감상문 & 나의 감상문 추출 - 개별 도서 조회 시에만 실행)
+    // 3. 도서 페이지 본문 블록 파싱 (나의 감상문 추출 + 공개 범위 적용 - 개별 도서 조회 시에만 실행)
     let aiReport = '';
     let myReport = '';
+    let myReportVisibility = resolveRecordVisibility(null, Boolean(targetBookClassId));
+    let myReportRestricted = false;
 
     if (bookId && !isGlobal) {
       try {
         const blocks = await listAllNotionBlocks(bookId);
         let currentSection: 'ai' | 'my' | null = null;
         const aiLines: string[] = [];
-        const myLines: string[] = [];
+        let latestMyHeading = '';
+        let latestMyLines: string[] = [];
+        let currentMyLines: string[] = [];
 
         blocks.forEach((block: any) => {
           const type = block.type;
@@ -300,6 +360,9 @@ export async function GET(request: Request) {
           }
           if (textContent.includes('나의 독서 감상문') || textContent.includes('나의 감상문')) {
             currentSection = 'my';
+            latestMyHeading = textContent;
+            currentMyLines = [];
+            latestMyLines = currentMyLines;
             return;
           }
 
@@ -313,13 +376,31 @@ export async function GET(request: Request) {
             if (type.startsWith('heading_')) {
               currentSection = null;
             } else if (textContent) {
-              myLines.push(textContent);
+              currentMyLines.push(textContent);
             }
           }
         });
 
         aiReport = aiLines.join('\n\n');
-        myReport = myLines.join('\n\n');
+        const rawMyReport = latestMyLines.join('\n\n');
+        myReportVisibility = parseReportVisibilityMarker(latestMyHeading, Boolean(targetBookClassId));
+
+        if (rawMyReport) {
+          const canViewReport = canViewRecordByVisibility({
+            visibility: myReportVisibility,
+            isOwner: isTargetBookOwner,
+            isManagingTeacher: session?.role === 'teacher' && Boolean(targetBookClassId),
+            isSameClassPeer:
+              session?.role === 'student' && Boolean(targetBookClassId && session.classId === targetBookClassId),
+            isTeacherLoungeViewer: !targetBookClassId && (!session || session.role === 'teacher'),
+          });
+          if (canViewReport) {
+            myReport = rawMyReport;
+          } else {
+            myReport = '';
+            myReportRestricted = true;
+          }
+        }
       } catch (e) {
         console.warn('도서 본문 블록 조회 건너뜀:', e);
       }
@@ -336,6 +417,7 @@ export async function GET(request: Request) {
         nickname: l.nickname,
         userId: l.userId,
         classId: l.classId,
+        visibility: l.visibility,
         likes: l.likes || 0,
         likedUsers: l.likedUsers || [],
         createdAt: l.createdAt || '',
@@ -350,6 +432,7 @@ export async function GET(request: Request) {
         nickname: p.nickname,
         userId: p.userId,
         classId: p.classId,
+        visibility: p.visibility,
         likes: p.likes || 0,
         likedUsers: p.likedUsers || [],
         createdAt: p.createdAt || '',
@@ -369,6 +452,8 @@ export async function GET(request: Request) {
       pageLogs,
       aiReport,
       myReport,
+      myReportVisibility,
+      myReportRestricted,
     });
   } catch (error: any) {
     console.error('타임라인 로딩 오류:', error);

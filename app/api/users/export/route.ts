@@ -6,6 +6,7 @@ import {
   queryAllNotionDatabase,
 } from '@/lib/notion';
 import { getSessionFromRequest, isOwnerOfPage } from '@/lib/session';
+import { VISIBILITY_LABELS, resolveRecordVisibility } from '@/lib/visibility';
 
 export const dynamic = 'force-dynamic';
 
@@ -53,12 +54,15 @@ export async function GET() {
         const props = page.properties || {};
         if (!isOwnerOfPage(props, session)) return;
         const relBook = props['관련 책']?.relation || [];
+        const hasClass = (props['소속학급']?.relation || props['학급']?.relation || []).length > 0;
+        const vis = resolveRecordVisibility(props['공개범위']?.select?.name || '', hasClass);
         readingLogs.push({
           logId: page.id,
           bookId: relBook[0]?.id || '',
           readDate: (props['읽은 날짜']?.title || []).map((t: any) => t.plain_text).join(''),
           readPages: props['이번에 읽은 페이지(숫자)']?.number || 0,
           note: (props['독서 감상록']?.rich_text || []).map((t: any) => t.plain_text).join(''),
+          visibility: VISIBILITY_LABELS[vis],
           createdAt: page.created_time,
         });
       });
@@ -74,12 +78,15 @@ export async function GET() {
         const props = page.properties || {};
         if (!isOwnerOfPage(props, session)) return;
         const relBook = props['관련 책']?.relation || [];
+        const hasClass = (props['소속학급']?.relation || props['학급']?.relation || []).length > 0;
+        const vis = resolveRecordVisibility(props['공개범위']?.select?.name || '', hasClass);
         insights.push({
           pageLogId: page.id,
           bookId: relBook[0]?.id || '',
           readDate: props['읽은날짜']?.date?.start || page.created_time?.split('T')[0] || '',
           page: (props['페이지']?.rich_text || []).map((t: any) => t.plain_text).join(''),
           notes: (props['내용']?.title || []).map((t: any) => t.plain_text).join(''),
+          visibility: VISIBILITY_LABELS[vis],
           createdAt: page.created_time,
         });
       });

@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Book, InsightLog, ReadingLog } from '@/lib/types';
+import { Book, InsightLog, ReadingLog, RecordVisibility } from '@/lib/types';
+import { VISIBILITY_BADGES } from '@/lib/visibility';
 
 interface FeedTabProps {
   books: Book[];
@@ -41,6 +42,7 @@ export default function FeedTab({
       content: string;
       pageLabel: string;
       imageUrl?: string;
+      visibility: RecordVisibility;
       likes: number;
       likedUsers: string[];
     }> = [];
@@ -63,6 +65,7 @@ export default function FeedTab({
         bookTitle: book.title || '도서',
         content: l.note || `${l.readPages}쪽까지 읽음`,
         pageLabel: `${l.readPages}쪽`,
+        visibility: l.visibility || (book.classId ? 'teacher' : 'class'),
         likes: l.likes || 0,
         likedUsers: l.likedUsers || [],
       });
@@ -84,6 +87,7 @@ export default function FeedTab({
         content: ins.notes,
         pageLabel: ins.page ? `${ins.page}쪽` : '문장',
         imageUrl: ins.imageUrl,
+        visibility: ins.visibility || (book.classId ? 'teacher' : 'class'),
         likes: ins.likes || 0,
         likedUsers: ins.likedUsers || [],
       });
@@ -184,6 +188,9 @@ export default function FeedTab({
                     </span>
                     <span className="text-[11px] font-extrabold text-amber-900 bg-amber-100/90 px-2 py-0.5 rounded-full">
                       {item.nickname}
+                    </span>
+                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full border ${VISIBILITY_BADGES[item.visibility].className}`}>
+                      {VISIBILITY_BADGES[item.visibility].emoji} {VISIBILITY_BADGES[item.visibility].shortLabel}
                     </span>
                   </div>
                   <span className="feed-card-date">{item.date || '날짜 미상'} · {item.pageLabel}</span>

@@ -9,9 +9,11 @@ import {
   InsightLog,
   MainTabId,
   ReadingLog,
+  RecordVisibility,
   TimelineItem,
   User,
 } from '@/lib/types';
+import { VISIBILITY_OPTIONS, VISIBILITY_BADGES, VISIBILITY_LABELS } from '@/lib/visibility';
 import { LandingGate } from '@/components/LandingGate';
 import HomeTab from '@/components/tabs/HomeTab';
 import LibraryTab from '@/components/tabs/LibraryTab';
@@ -78,6 +80,8 @@ export default function Home() {
   const [timelineLoading, setTimelineLoading] = useState(false);
   const [timelineItems, setTimelineItems] = useState<TimelineItem[]>([]);
   const [myReport, setMyReport] = useState('');
+  const [myReportVisibility, setMyReportVisibility] = useState<RecordVisibility>('teacher');
+  const [myReportRestricted, setMyReportRestricted] = useState(false);
   const [myReportSaving, setMyReportSaving] = useState(false);
 
   // 인라인 독서일지 / 문장수집 입력 상태
@@ -86,6 +90,7 @@ export default function Home() {
   const [inlineLogPage, setInlineLogPage] = useState<number | string>('');
   const [inlineLogContent, setInlineLogContent] = useState('');
   const [inlineLogImageUrl, setInlineLogImageUrl] = useState('');
+  const [inlineLogVisibility, setInlineLogVisibility] = useState<RecordVisibility>('teacher');
   const [inlineLogOcrLoading, setInlineLogOcrLoading] = useState(false);
   const [submittingInlineLog, setSubmittingInlineLog] = useState(false);
 
@@ -93,6 +98,7 @@ export default function Home() {
   const [inlineInsightPage, setInlineInsightPage] = useState<number | string>('');
   const [inlineInsightQuote, setInlineInsightQuote] = useState('');
   const [inlineInsightImageUrl, setInlineInsightImageUrl] = useState('');
+  const [inlineInsightVisibility, setInlineInsightVisibility] = useState<RecordVisibility>('teacher');
   const [inlineInsightOcrLoading, setInlineInsightOcrLoading] = useState(false);
   const [submittingInlineInsight, setSubmittingInlineInsight] = useState(false);
 
@@ -608,14 +614,19 @@ export default function Home() {
     setSelectedBook(book);
     setDetailTab('timeline');
     setActiveDetailForm('none');
+    const defaultVis: RecordVisibility = book.classId ? 'teacher' : 'class';
     setInlineLogDate(today);
     setInlineLogPage('');
     setInlineLogContent('');
     setInlineLogImageUrl('');
+    setInlineLogVisibility(defaultVis);
     setInlineInsightDate(today);
     setInlineInsightPage('');
     setInlineInsightQuote('');
     setInlineInsightImageUrl('');
+    setInlineInsightVisibility(defaultVis);
+    setMyReportVisibility(defaultVis);
+    setMyReportRestricted(false);
     setShowDetailModal(true);
     fetchTimeline(book.bookId || book.notionPageId);
   };
@@ -628,11 +639,39 @@ export default function Home() {
       if (data.ok) {
         setTimelineItems(data.timeline || []);
         setMyReport(data.myReport || '');
+        if (data.myReportVisibility) setMyReportVisibility(data.myReportVisibility);
+        setMyReportRestricted(Boolean(data.myReportRestricted));
       }
     } catch (err) {
       console.error('타임라인 로딩 오류:', err);
     } finally {
       setTimelineLoading(false);
+    }
+  };
+
+  const handleUpdateItemVisibility = async (itemId: string, itemType: 'log' | 'insight', nextVis: RecordVisibility) => {
+    try {
+      const endpoint = itemType === 'log' ? '/api/logs' : '/api/insights';
+      const bodyPayload =
+        itemType === 'log'
+          ? { logId: itemId, visibility: nextVis }
+          : { pageLogId: itemId, visibility: nextVis };
+      const res = await fetch(endpoint, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bodyPayload),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        setTimelineItems((prev) =>
+          prev.map((it) => (it.id === itemId && it.type === itemType ? { ...it, visibility: nextVis } : it))
+        );
+        fetchGlobalTimeline();
+      } else {
+        alert(`공개 범위 변경 실패: ${data.error}`);
+      }
+    } catch {
+      alert('공개 범위 변경 중 통신 오류가 발생했습니다.');
     }
   };
 
@@ -700,6 +739,7 @@ export default function Home() {
           readPages: Number(inlineLogPage) || 0,
           note: inlineLogContent.trim(),
           imageUrl: inlineLogImageUrl,
+          visibility: inlineLogVisibility,
           nickname: nickname.trim(),
           userId: user?.id,
           classId: targetBook.classId || '',
@@ -749,6 +789,7 @@ export default function Home() {
           page: String(inlineInsightPage || ''),
           notes: inlineInsightQuote.trim(),
           imageUrl: inlineInsightImageUrl,
+          visibility: inlineInsightVisibility,
           nickname: nickname.trim(),
           userId: user?.id,
           classId: targetBook.classId || '',
@@ -917,6 +958,7 @@ export default function Home() {
         body: JSON.stringify({
           bookId: targetBook.bookId || targetBook.notionPageId,
           text: myReport,
+          visibility: myReportVisibility,
           nickname: nickname.trim(),
         }),
       });
@@ -1745,6 +1787,26 @@ export default function Home() {
                         />
                       </label>
 
+                      <div className="space-y-1.5">
+                        <span className="block text-[11px] font-bold text-stone-700">공개 범위</span>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {VISIBILITY_OPTIONS.map((opt) => (
+                            <button
+                              key={opt}
+                              type="button"
+                              onClick={() => setInlineLogVisibility(opt)}
+                              className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                                inlineLogVisibility === opt
+                                  ? '!bg-amber-600 !text-white !border-amber-600 shadow-xs'
+                                  : '!bg-white !text-stone-600 !border-stone-300 hover:!bg-stone-50'
+                              }`}
+                            >
+                              {VISIBILITY_BADGES[opt].emoji} {VISIBILITY_BADGES[opt].shortLabel}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
                       <div className="flex justify-end gap-2 pt-2 pb-1 border-t border-amber-200/60 mt-3">
                         <button
                           type="button"
@@ -1857,6 +1919,26 @@ export default function Home() {
                         />
                       </label>
 
+                      <div className="space-y-1.5">
+                        <span className="block text-[11px] font-bold text-stone-700">공개 범위</span>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {VISIBILITY_OPTIONS.map((opt) => (
+                            <button
+                              key={opt}
+                              type="button"
+                              onClick={() => setInlineInsightVisibility(opt)}
+                              className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                                inlineInsightVisibility === opt
+                                  ? '!bg-emerald-600 !text-white !border-emerald-600 shadow-xs'
+                                  : '!bg-white !text-stone-600 !border-stone-300 hover:!bg-stone-50'
+                              }`}
+                            >
+                              {VISIBILITY_BADGES[opt].emoji} {VISIBILITY_BADGES[opt].shortLabel}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
                       <div className="flex justify-end gap-2 pt-2 pb-1 border-t border-emerald-200/60 mt-3">
                         <button
                           type="button"
@@ -1912,6 +1994,32 @@ export default function Home() {
                               <span className="text-xs font-bold text-stone-700">
                                 {item.page ? `${item.page}쪽` : '쪽수 미상'}
                               </span>
+                              {(() => {
+                                const vis: RecordVisibility =
+                                  item.visibility || (activeDetailBook.classId ? 'teacher' : 'class');
+                                return isOwner ? (
+                                  <select
+                                    value={vis}
+                                    onChange={(e) =>
+                                      handleUpdateItemVisibility(item.id, item.type, e.target.value as RecordVisibility)
+                                    }
+                                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full border cursor-pointer ${VISIBILITY_BADGES[vis].className}`}
+                                    aria-label="공개 범위 변경"
+                                  >
+                                    {VISIBILITY_OPTIONS.map((opt) => (
+                                      <option key={opt} value={opt}>
+                                        {VISIBILITY_BADGES[opt].emoji} {VISIBILITY_LABELS[opt]}
+                                      </option>
+                                    ))}
+                                  </select>
+                                ) : (
+                                  <span
+                                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full border ${VISIBILITY_BADGES[vis].className}`}
+                                  >
+                                    {VISIBILITY_BADGES[vis].emoji} {VISIBILITY_BADGES[vis].shortLabel}
+                                  </span>
+                                );
+                              })()}
                             </div>
 
                             <div className="flex items-center gap-2 text-stone-400 text-xs">
@@ -1972,30 +2080,85 @@ export default function Home() {
             {/* 탭 2. 나의 독서 감상문 */}
             {detailTab === 'my' && (
               <div className="space-y-4">
-                <div>
-                  <h3 className="text-xs font-bold text-stone-800 mb-1">✍️ 나만의 독서 감상문</h3>
-                  <p className="text-[11px] text-stone-500 mb-2">
-                    책을 읽고 느낀 점이나 깊이 있는 생각을 자유롭게 작성해 안전하게 보관합니다.
-                  </p>
-                  <textarea
-                    rows={12}
-                    value={myReport}
-                    onChange={(e) => setMyReport(e.target.value)}
-                    placeholder="나만의 감상문을 자유롭게 기록해 보세요..."
-                    className="w-full text-xs p-3.5 rounded-2xl border border-stone-300 leading-relaxed"
-                  />
-                </div>
+                {checkIsOwner(activeDetailBook) ? (
+                  <>
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                        <h3 className="text-xs font-bold text-stone-800">✍️ 나만의 독서 감상문</h3>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${VISIBILITY_BADGES[myReportVisibility].className}`}
+                        >
+                          {VISIBILITY_BADGES[myReportVisibility].emoji} {VISIBILITY_LABELS[myReportVisibility]}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-stone-500 mb-2">
+                        책을 읽고 느낀 점이나 깊이 있는 생각을 자유롭게 작성해 안전하게 보관합니다.
+                      </p>
+                      <textarea
+                        rows={11}
+                        value={myReport}
+                        onChange={(e) => setMyReport(e.target.value)}
+                        placeholder="나만의 감상문을 자유롭게 기록해 보세요..."
+                        className="w-full text-xs p-3.5 rounded-2xl border border-stone-300 leading-relaxed"
+                      />
+                    </div>
 
-                <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
-                    disabled={myReportSaving}
-                    onClick={handleSaveMyReport}
-                    className="px-5 py-2.5 text-xs font-bold rounded-xl !bg-emerald-600 hover:!bg-emerald-700 !text-white transition cursor-pointer"
-                  >
-                    {myReportSaving ? '저장 중...' : '저장하기'}
-                  </button>
-                </div>
+                    <div className="space-y-1.5">
+                      <span className="block text-[11px] font-bold text-stone-700">감상문 공개 범위</span>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {VISIBILITY_OPTIONS.map((opt) => (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() => setMyReportVisibility(opt)}
+                            className={`py-2 px-2 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+                              myReportVisibility === opt
+                                ? '!bg-emerald-600 !text-white !border-emerald-600 shadow-xs'
+                                : '!bg-white !text-stone-600 !border-stone-300 hover:!bg-stone-50'
+                            }`}
+                          >
+                            {VISIBILITY_BADGES[opt].emoji} {VISIBILITY_LABELS[opt]}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        disabled={myReportSaving}
+                        onClick={handleSaveMyReport}
+                        className="px-5 py-2.5 text-xs font-bold rounded-xl !bg-emerald-600 hover:!bg-emerald-700 !text-white transition cursor-pointer"
+                      >
+                        {myReportSaving ? '저장 중...' : '저장하기'}
+                      </button>
+                    </div>
+                  </>
+                ) : myReportRestricted ? (
+                  <div className="p-8 text-center rounded-2xl bg-stone-50 border border-stone-200 space-y-1.5">
+                    <div className="text-lg">🔒</div>
+                    <p className="text-xs font-bold text-stone-700">비공개로 설정된 감상문입니다.</p>
+                    <p className="text-[11px] text-stone-500">
+                      작성자가 나만 보기 또는 담당 교사와 공유로 설정하여 열람할 수 없습니다.
+                    </p>
+                  </div>
+                ) : myReport ? (
+                  <div className="p-4 rounded-2xl bg-stone-50 border border-stone-200 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-xs font-bold text-stone-800">✍️ 독서 감상문 (읽기 전용)</h3>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${VISIBILITY_BADGES[myReportVisibility].className}`}
+                      >
+                        {VISIBILITY_BADGES[myReportVisibility].emoji} {VISIBILITY_LABELS[myReportVisibility]}
+                      </span>
+                    </div>
+                    <p className="text-xs text-stone-800 leading-relaxed whitespace-pre-wrap">{myReport}</p>
+                  </div>
+                ) : (
+                  <div className="p-8 text-center rounded-2xl bg-stone-50 border border-stone-200 text-xs text-stone-500">
+                    아직 작성된 독서 감상문이 없습니다.
+                  </div>
+                )}
               </div>
             )}
             </div>

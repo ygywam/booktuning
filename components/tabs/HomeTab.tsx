@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Book, InsightLog, ReadingLog } from '@/lib/types';
+import { Book, InsightLog, ReadingLog, RecordVisibility } from '@/lib/types';
+import { VISIBILITY_BADGES } from '@/lib/visibility';
 
 interface HomeTabProps {
   books: Book[];
@@ -233,6 +234,7 @@ export default function HomeTab({
       bookTitle: string;
       content: string;
       pageLabel: string;
+      visibility: RecordVisibility;
     }> = [];
 
     myLogs.forEach((l) => {
@@ -248,6 +250,7 @@ export default function HomeTab({
         bookTitle: book?.title || '도서',
         content: l.note || `${l.readPages}쪽까지 독서`,
         pageLabel: `${l.readPages}쪽`,
+        visibility: l.visibility || (book?.classId ? 'teacher' : 'class'),
       });
     });
 
@@ -264,6 +267,7 @@ export default function HomeTab({
         bookTitle: book?.title || '도서',
         content: ins.notes,
         pageLabel: ins.page ? `${ins.page}쪽` : '문장',
+        visibility: ins.visibility || (book?.classId ? 'teacher' : 'class'),
       });
     });
 
@@ -644,6 +648,9 @@ export default function HomeTab({
                     <div className="recent-feed-meta">
                       <span className={`recent-feed-badge ${item.type === 'insight' ? 'is-insight' : 'is-log'}`}>
                         {item.type === 'insight' ? '문장수집' : '독서일지'}
+                      </span>
+                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full border ${VISIBILITY_BADGES[item.visibility].className}`}>
+                        {VISIBILITY_BADGES[item.visibility].emoji} {VISIBILITY_BADGES[item.visibility].shortLabel}
                       </span>
                       <span className="recent-feed-book truncate">《{item.bookTitle}》</span>
                       <span className="recent-feed-date">{item.date} · {item.pageLabel}</span>

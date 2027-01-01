@@ -286,3 +286,31 @@ export async function listAllNotionBlocks(blockId: string, maxPages = 10): Promi
 
   return results;
 }
+
+const ensuredVisibilityDbs = new Set<string>();
+
+/**
+ * 지정한 노션 DB(독서일지/문장수집)에 '공개범위' Select 속성이 없으면 1회 안전하게 추가
+ */
+export async function ensureVisibilityProperty(databaseId: string): Promise<void> {
+  if (!databaseId || ensuredVisibilityDbs.has(databaseId)) return;
+  try {
+    await notion.databases.update({
+      database_id: databaseId,
+      properties: {
+        '공개범위': {
+          select: {
+            options: [
+              { name: '나만 보기', color: 'gray' },
+              { name: '담당 교사와 공유', color: 'orange' },
+              { name: '학급 공유', color: 'green' },
+            ],
+          },
+        },
+      },
+    });
+    ensuredVisibilityDbs.add(databaseId);
+  } catch (err: any) {
+    console.warn(`공개범위 속성 자동 추가 건너뜀(${databaseId}):`, err?.message || err);
+  }
+}
