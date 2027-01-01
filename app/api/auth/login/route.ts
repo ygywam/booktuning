@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { notion, USER_DB_ID, findClassById } from '@/lib/notion';
+import { setSessionCookie } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,16 +20,14 @@ export async function POST(request: Request) {
     }
 
     if (!USER_DB_ID) {
-      return NextResponse.json({
-        ok: true,
-        user: {
-          id: 'dev_user',
-          nickname: cleanName,
-          role: role || 'teacher',
-          studentNumber: studentNumber || '',
-          pin: cleanPin,
-        },
-      });
+      const devUser = {
+        id: 'dev_user',
+        nickname: cleanName,
+        role: (role === 'teacher' ? 'teacher' : 'student') as 'student' | 'teacher',
+        studentNumber: studentNumber || '',
+      };
+      const res = NextResponse.json({ ok: true, user: devUser });
+      return setSessionCookie(res, devUser);
     }
 
     // ==========================================
@@ -117,19 +116,17 @@ export async function POST(request: Request) {
         classInfo = await findClassById(classRelation[0].id);
       }
 
-      return NextResponse.json({
-        ok: true,
-        user: {
-          id: userPage.id,
-          nickname: cleanName,
-          role: 'student',
-          studentNumber: cleanStudentNum,
-          pin: cleanPin,
-          classId: classInfo?.id || '',
-          className: classInfo?.name || '',
-          classCode: classInfo?.code || '',
-        },
-      });
+      const studentUser = {
+        id: userPage.id,
+        nickname: cleanName,
+        role: 'student' as const,
+        studentNumber: cleanStudentNum,
+        classId: classInfo?.id || '',
+        className: classInfo?.name || '',
+        classCode: classInfo?.code || '',
+      };
+      const res = NextResponse.json({ ok: true, user: studentUser });
+      return setSessionCookie(res, studentUser);
     }
 
     // ==========================================
@@ -168,7 +165,7 @@ export async function POST(request: Request) {
 
       const storedPin = props['PIN']?.rich_text?.[0]?.plain_text || '0000';
 
-      if (storedPin && cleanPin && storedPin !== cleanPin) {
+      if (storedPin !== cleanPin) {
         return NextResponse.json({
           ok: false,
           error: '비밀번호(PIN)가 일치하지 않습니다. 다시 확인해 주세요.',
@@ -182,18 +179,16 @@ export async function POST(request: Request) {
         classInfo = await findClassById(classRelation[0].id);
       }
 
-      return NextResponse.json({
-        ok: true,
-        user: {
-          id: userPage.id,
-          nickname: cleanName,
-          role: 'teacher',
-          pin: cleanPin,
-          classId: classInfo?.id || '',
-          className: classInfo?.name || '',
-          classCode: classInfo?.code || '',
-        },
-      });
+      const teacherUser = {
+        id: userPage.id,
+        nickname: cleanName,
+        role: 'teacher' as const,
+        classId: classInfo?.id || '',
+        className: classInfo?.name || '',
+        classCode: classInfo?.code || '',
+      };
+      const res = NextResponse.json({ ok: true, user: teacherUser });
+      return setSessionCookie(res, teacherUser);
     }
 
     return NextResponse.json({ ok: false, error: '유효한 역할을 지정해 주세요.' }, { status: 400 });

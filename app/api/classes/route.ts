@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { notion, CLASS_DB_ID, USER_DB_ID } from '@/lib/notion';
+import { getSessionFromRequest } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,10 +14,17 @@ function generateClassCode(): string {
 }
 
 // 1. 학급 목록 조회 (교사 전용)
-export async function GET(request: Request) {
+export async function GET() {
+  const session = getSessionFromRequest();
+  if (!session) {
+    return NextResponse.json({ ok: false, error: '로그인이 필요합니다.' }, { status: 401 });
+  }
+  if (session.role !== 'teacher') {
+    return NextResponse.json({ ok: false, error: '교사 권한이 필요합니다.' }, { status: 403 });
+  }
+
   try {
-    const { searchParams } = new URL(request.url);
-    const teacherId = searchParams.get('teacherId');
+    const teacherId = session.id;
 
     if (!CLASS_DB_ID) {
       return NextResponse.json({
@@ -82,9 +90,18 @@ export async function GET(request: Request) {
 
 // 2. 새 학급 개설 (교사 전용)
 export async function POST(request: Request) {
+  const session = getSessionFromRequest();
+  if (!session) {
+    return NextResponse.json({ ok: false, error: '로그인이 필요합니다.' }, { status: 401 });
+  }
+  if (session.role !== 'teacher') {
+    return NextResponse.json({ ok: false, error: '교사 권한이 필요합니다.' }, { status: 403 });
+  }
+
   try {
     const body = await request.json();
-    const { name, teacherId } = body;
+    const { name } = body;
+    const teacherId = session.id;
 
     const cleanName = String(name || '').trim();
     if (!cleanName) {

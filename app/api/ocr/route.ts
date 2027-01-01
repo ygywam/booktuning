@@ -1,7 +1,13 @@
 import { NextResponse } from 'next/server';
 import { extractOcrWithAI, getAiDisplayName } from '../../../lib/ai';
+import { getSessionFromRequest } from '../../../lib/session';
 
 export async function POST(request: Request) {
+  const session = getSessionFromRequest();
+  if (!session) {
+    return NextResponse.json({ ok: false, error: '로그인이 필요합니다.' }, { status: 401 });
+  }
+
   try {
     const { base64Data, mimeType = 'image/jpeg', aiProvider } = await request.json();
 

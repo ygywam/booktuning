@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { notion, USER_DB_ID } from '../../../lib/notion';
+import { setSessionCookie } from '../../../lib/session';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,16 +18,18 @@ export async function POST(request: Request) {
 
     // 만약 USER_DB_ID가 아직 설정되지 않은 경우 (단순 닉네임 모드로 동작)
     if (!USER_DB_ID) {
-      return NextResponse.json({
+      const legacyUser = {
+        id: 'legacy-user',
+        nickname: cleanNick,
+        role: 'student' as const,
+      };
+      const res = NextResponse.json({
         ok: true,
         mode: 'legacy',
-        user: {
-          id: 'legacy-user',
-          nickname: cleanNick,
-          pin: cleanPin || '0000',
-        },
+        user: legacyUser,
         message: '사용자 DB ID가 아직 설정되지 않아 로컬 닉네임 모드로 동작합니다.',
       });
+      return setSessionCookie(res, legacyUser);
     }
 
     // 노션 사용자 DB에서 닉네임으로 조회
@@ -46,8 +49,8 @@ export async function POST(request: Request) {
       const props = page.properties;
       const storedPin = props['PIN']?.rich_text[0]?.plain_text || '';
 
-      // PIN 검증 (기존에 PIN이 등록되어 있을 경우 확인)
-      if (storedPin && cleanPin && storedPin !== cleanPin) {
+      // PIN 검증 (빈 PIN 우회 차단)
+      if (storedPin && storedPin !== cleanPin) {
         return NextResponse.json({
           ok: false,
           error: '입력하신 비밀번호(PIN)가 일치하지 않습니다. 다시 확인해 주세요.',
@@ -64,15 +67,22 @@ export async function POST(request: Request) {
         });
       }
 
-      return NextResponse.json({
+      const rawRole = props['역할']?.select?.name || props['역할']?.status?.name || props['역할']?.rich_text?.[0]?.plain_text || '';
+      const roleLower = rawRole.trim().toLowerCase();
+      const resolvedRole: 'teacher' | 'student' =
+        roleLower === 'teacher' || roleLower === '교사' ? 'teacher' : 'student';
+
+      const loginUser = {
+        id: page.id,
+        nickname: cleanNick,
+        role: resolvedRole,
+      };
+      const res = NextResponse.json({
         ok: true,
         mode: 'login',
-        user: {
-          id: page.id,
-          nickname: cleanNick,
-          pin: cleanPin || storedPin,
-        },
+        user: loginUser,
       });
+      return setSessionCookie(res, loginUser);
     }
 
     // 2) 신규 사용자 등록 (노션 페이지 생성)
@@ -84,15 +94,17 @@ export async function POST(request: Request) {
       },
     });
 
-    return NextResponse.json({
+    const registeredUser = {
+      id: newPage.id,
+      nickname: cleanNick,
+      role: 'student' as const,
+    };
+    const res = NextResponse.json({
       ok: true,
       mode: 'register',
-      user: {
-        id: newPage.id,
-        nickname: cleanNick,
-        pin: cleanPin || '0000',
-      },
+      user: registeredUser,
     });
+    return setSessionCookie(res, registeredUser);
   } catch (error: any) {
     console.error('사용자 인증/등록 오류:', error);
     return NextResponse.json({ ok: false, error: error.message }, { status: 500 });

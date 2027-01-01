@@ -1,10 +1,19 @@
 import { NextResponse } from 'next/server';
 import { notion, USER_DB_ID, BOOK_DB_ID, LOG_DB_ID, INSIGHT_DB_ID } from '../../../../lib/notion';
+import { getSessionFromRequest } from '../../../../lib/session';
 
 export const dynamic = 'force-dynamic';
 
 // 기존 노션 데이터의 '기록자' 텍스트를 읽어 사용자 DB에 생성하고 관계형으로 연결하는 원클릭 마이그레이션
 export async function POST() {
+  const session = getSessionFromRequest();
+  if (!session) {
+    return NextResponse.json({ ok: false, error: '로그인이 필요합니다.' }, { status: 401 });
+  }
+  if (session.role !== 'teacher') {
+    return NextResponse.json({ ok: false, error: '교사 권한이 필요합니다.' }, { status: 403 });
+  }
+
   try {
     if (!USER_DB_ID) {
       return NextResponse.json({

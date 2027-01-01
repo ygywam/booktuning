@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { notion, BOOK_DB_ID, LOG_DB_ID, INSIGHT_DB_ID, USER_DB_ID, queryAllNotionDatabase } from '../../../lib/notion';
+import { getSessionFromRequest, isTeacherOfClass, canManageBookPage } from '../../../lib/session';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,9 +11,9 @@ export async function GET(request: Request) {
       return NextResponse.json({ ok: false, error: 'NOTION_BOOK_DB_ID가 설정되지 않았습니다.' }, { status: 400 });
     }
 
+    const session = getSessionFromRequest();
     const { searchParams } = new URL(request.url);
     const targetClassId = searchParams.get('classId');
-    const role = searchParams.get('role'); // 'student' | 'teacher'
 
     // 도서 목록 가져오기 (아카이브되지 않은 전체 도서 페이지네이션 조회)
     const bookResults = await queryAllNotionDatabase({
@@ -146,24 +147,30 @@ export async function GET(request: Request) {
     // 도서가 교사 도서인지 판별 (교사가 등록한 도서)
     const isTeacherBook = (b: any) => !isStudentBook(b);
 
-    // 권한 및 학급별 도서 가시성 완전 격리 정책:
-    // 1) 특정 학급 서재 조회(학생 또는 교사의 학급 서재 열람):
-    //    - 해당 학급으로 등록된 학생 도서 + 교사가 해당 학급에서 학생들과 함께 읽으려고 등록한 도서 모두 표시
-    //    - (교사가 교사모임에서 개인적으로 등록한 도서나 다른 학급 도서는 절대 비노출)
-    // 2) 교사 독서모임 서재 조회:
-    //    - 교사가 교사모임에서 등록한 도서 + 교사가 학급에서 등록한 도서 모두 표시 (교사가 읽는 책이므로 동료 교사 공유)
-    //    - 학생이 등록한 도서는 100% 완전 제외!
+    // 권한 및 학급별 도서 가시성 완전 격리 정책 (서버 세션 기준)
     let filteredBooks = books;
 
-    if (targetClassId && targetClassId !== 'all' && targetClassId !== 'teachers') {
-      // 특정 학급 서재: 해당 학급 ID로 등록된 도서들(학생 도서 + 교사의 학급 도서)만 반환
-      filteredBooks = books.filter((b) => b.classId === targetClassId);
-    } else if (targetClassId === 'teachers' || (role === 'teacher' && !targetClassId)) {
-      // 교사 독서모임 서재: 교사가 등록한 모든 도서만 반환 (학생 도서 100% 차단)
+    if (!session) {
+      // 비로그인(둘러보기): 교사 모임 공개 도서만 반환 (학생 도서 100% 차단)
       filteredBooks = books.filter((b) => isTeacherBook(b));
-    } else if (role === 'student' && !targetClassId) {
-      // 학생인데 학급 ID가 없는 경우 빈 목록
-      filteredBooks = [];
+    } else if (session.role === 'student') {
+      // 학생: 클라이언트가 보낸 classId 무시, 반드시 서버 세션 소속 학급 도서만 반환
+      if (!session.classId) {
+        filteredBooks = [];
+      } else {
+        filteredBooks = books.filter((b) => b.classId === session.classId);
+      }
+    } else if (session.role === 'teacher') {
+      // 교사: 특정 학급 조회 시 담당 교사 여부 검증 필수
+      if (targetClassId && targetClassId !== 'all' && targetClassId !== 'teachers') {
+        const allowed = await isTeacherOfClass(session.id, targetClassId);
+        if (!allowed) {
+          return NextResponse.json({ ok: false, error: '담당 학급의 서재만 열람할 수 있습니다.' }, { status: 403 });
+        }
+        filteredBooks = books.filter((b) => b.classId === targetClassId);
+      } else {
+        filteredBooks = books.filter((b) => isTeacherBook(b));
+      }
     }
 
     return NextResponse.json({ ok: true, books: filteredBooks });
@@ -175,11 +182,28 @@ export async function GET(request: Request) {
 
 // 2. 도서 등록 (POST)
 export async function POST(request: Request) {
+  const session = getSessionFromRequest();
+  if (!session) {
+    return NextResponse.json({ ok: false, error: '로그인이 필요합니다.' }, { status: 401 });
+  }
+
   try {
     const book = await request.json();
 
     if (!book.title) {
       return NextResponse.json({ ok: false, error: '도서명을 입력해 주세요.' }, { status: 400 });
+    }
+
+    // 학급 귀속 검증 (학생은 본인 학급 고정, 교사는 담당 학급만 허용)
+    let resolvedClassId = '';
+    if (session.role === 'student') {
+      resolvedClassId = session.classId || '';
+    } else if (session.role === 'teacher' && book.classId) {
+      const allowed = await isTeacherOfClass(session.id, book.classId);
+      if (!allowed) {
+        return NextResponse.json({ ok: false, error: '담당 학급에만 도서를 등록할 수 있습니다.' }, { status: 403 });
+      }
+      resolvedClassId = book.classId;
     }
 
     const payload: any = {
@@ -195,16 +219,16 @@ export async function POST(request: Request) {
       },
     };
 
-    if (book.nickname) {
-      payload.properties['기록자'] = { rich_text: [{ text: { content: book.nickname } }] };
+    if (session.nickname) {
+      payload.properties['기록자'] = { rich_text: [{ text: { content: session.nickname } }] };
     }
 
-    if (book.userId) {
-      payload.properties['[북튜닝] 사용자 DB'] = { relation: [{ id: book.userId }] };
+    if (session.id) {
+      payload.properties['[북튜닝] 사용자 DB'] = { relation: [{ id: session.id }] };
     }
 
-    if (book.classId) {
-      payload.properties['소속학급'] = { relation: [{ id: book.classId }] };
+    if (resolvedClassId) {
+      payload.properties['소속학급'] = { relation: [{ id: resolvedClassId }] };
     }
 
     if (book.coverUrl && String(book.coverUrl).startsWith('http')) {
@@ -250,22 +274,28 @@ export async function POST(request: Request) {
 
 // 3. 도서 수정 (PUT)
 export async function PUT(request: Request) {
+  const session = getSessionFromRequest();
+  if (!session) {
+    return NextResponse.json({ ok: false, error: '로그인이 필요합니다.' }, { status: 401 });
+  }
+
   try {
-    const { bookId, nickname, title, author, publisher, totalPages, description, coverUrl, checkbox } = await request.json();
+    const { bookId, title, author, publisher, totalPages, description, coverUrl, checkbox } = await request.json();
 
     if (!bookId) {
       return NextResponse.json({ ok: false, error: '수정할 도서 ID가 필요합니다.' }, { status: 400 });
     }
 
-    // 소유자 검증 (본인이 등록한 책만 수정 가능)
+    // 소유자 또는 해당 학급 담당 교사 권한 검증
+    let existingPage: any;
     try {
-      const existingPage: any = await notion.pages.retrieve({ page_id: bookId });
-      const bookOwner = existingPage.properties['기록자']?.rich_text[0]?.plain_text || '';
-      if (bookOwner && nickname && bookOwner.trim() !== nickname.trim()) {
-        return NextResponse.json({ ok: false, error: `본인이 등록한 도서만 수정할 수 있습니다. (등록자: ${bookOwner})` }, { status: 403 });
-      }
-    } catch (e: any) {
-      console.warn('도서 소유자 확인 오류:', e.message);
+      existingPage = await notion.pages.retrieve({ page_id: bookId });
+    } catch {
+      return NextResponse.json({ ok: false, error: '대상 도서를 찾을 수 없습니다.' }, { status: 404 });
+    }
+    const allowed = await canManageBookPage(existingPage.properties, session);
+    if (!allowed) {
+      return NextResponse.json({ ok: false, error: '본인이 등록한 도서 또는 담당 학급 교사만 수정할 수 있습니다.' }, { status: 403 });
     }
 
     const properties: any = {};
@@ -297,24 +327,29 @@ export async function PUT(request: Request) {
 
 // 4. 도서 삭제 (DELETE)
 export async function DELETE(request: Request) {
+  const session = getSessionFromRequest();
+  if (!session) {
+    return NextResponse.json({ ok: false, error: '로그인이 필요합니다.' }, { status: 401 });
+  }
+
   try {
     const { searchParams } = new URL(request.url);
     const bookId = searchParams.get('bookId');
-    const nickname = searchParams.get('nickname');
 
     if (!bookId) {
       return NextResponse.json({ ok: false, error: '삭제할 도서 ID가 필요합니다.' }, { status: 400 });
     }
 
-    // 소유자 검증 (본인이 등록한 책만 삭제 가능)
+    // 소유자 또는 해당 학급 담당 교사 권한 검증
+    let existingPage: any;
     try {
-      const existingPage: any = await notion.pages.retrieve({ page_id: bookId });
-      const bookOwner = existingPage.properties['기록자']?.rich_text[0]?.plain_text || '';
-      if (bookOwner && nickname && bookOwner.trim() !== nickname.trim()) {
-        return NextResponse.json({ ok: false, error: `본인이 등록한 도서만 삭제할 수 있습니다. (등록자: ${bookOwner})` }, { status: 403 });
-      }
-    } catch (e: any) {
-      console.warn('도서 소유자 확인 오류:', e.message);
+      existingPage = await notion.pages.retrieve({ page_id: bookId });
+    } catch {
+      return NextResponse.json({ ok: false, error: '대상 도서를 찾을 수 없습니다.' }, { status: 404 });
+    }
+    const allowed = await canManageBookPage(existingPage.properties, session);
+    if (!allowed) {
+      return NextResponse.json({ ok: false, error: '본인이 등록한 도서 또는 담당 학급 교사만 삭제할 수 있습니다.' }, { status: 403 });
     }
 
     // 1) 연관된 독서일지와 문장수집 함께 노션에서 아카이브 (휴지통 이동)

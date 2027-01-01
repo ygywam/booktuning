@@ -1,15 +1,41 @@
 import { NextResponse } from 'next/server';
 import { notion, LOG_DB_ID, INSIGHT_DB_ID, BOOK_DB_ID, USER_DB_ID, queryAllNotionDatabase } from '../../../lib/notion';
+import { getSessionFromRequest, isTeacherOfClass, canReadBookPage } from '../../../lib/session';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
   try {
+    const session = getSessionFromRequest();
     const { searchParams } = new URL(request.url);
     const bookId = searchParams.get('bookId');
     const classId = searchParams.get('classId');
-    const role = searchParams.get('role');
     const isGlobal = !bookId || bookId === 'all';
+
+    // 개별 도서 타임라인 조회 시 서버 열람 권한 검증
+    if (!isGlobal && bookId) {
+      let bookPage: any;
+      try {
+        bookPage = await notion.pages.retrieve({ page_id: bookId });
+      } catch {
+        return NextResponse.json({ ok: false, error: '대상 도서를 찾을 수 없습니다.' }, { status: 404 });
+      }
+      const allowed = await canReadBookPage(bookPage.properties, session);
+      if (!allowed) {
+        return NextResponse.json(
+          { ok: false, error: session ? '이 도서의 기록을 열람할 권한이 없습니다.' : '로그인이 필요합니다.' },
+          { status: session ? 403 : 401 }
+        );
+      }
+    }
+
+    // 교사가 특정 학급 피드를 요청한 경우 담당 학급 여부 사전 검증
+    if (isGlobal && session?.role === 'teacher' && classId && classId !== 'all' && classId !== 'teachers') {
+      const allowed = await isTeacherOfClass(session.id, classId);
+      if (!allowed) {
+        return NextResponse.json({ ok: false, error: '담당 학급의 피드만 열람할 수 있습니다.' }, { status: 403 });
+      }
+    }
 
     // 0. 전체 피드(글로벌 타임라인)인 경우, 도서 DB 및 사용자 DB를 사전 조회하여 학급/교사별 격리 맵 구축
     const bookClassMap = new Map<string, string>(); // bookPageId -> classId
@@ -188,25 +214,32 @@ export async function GET(request: Request) {
       }
     }
 
-    // 2-1. 글로벌 피드인 경우 학급 및 역할 격리 정책 적용 (삭제/아카이브된 책의 고아 기록도 제외)
+    // 2-1. 글로벌 피드인 경우 서버 세션 기준 학급 및 역할 격리 정책 적용
     if (isGlobal) {
       readingLogs = readingLogs.filter((l) => l.bookExists);
       pageLogs = pageLogs.filter((p) => p.bookExists);
 
-      if (classId && classId !== 'all' && classId !== 'teachers') {
-        // 특정 학급 서재/피드 (학생 본인 피드 또는 교사의 특정 학급 피드):
-        // 해당 학급(classId)에 속한 도서의 기록만 통과 (교사 독서모임 도서 기록이나 타 학급 도서 기록은 완전 차단)
-        readingLogs = readingLogs.filter((l) => l.classId === classId);
-        pageLogs = pageLogs.filter((p) => p.classId === classId);
-      } else if (classId === 'teachers' || (role === 'teacher' && !classId)) {
-        // 교사 독서모임 피드:
-        // 교사 도서에서 발생한 기록만 통과 (학생이 작성하거나 학생 도서에 달린 기록은 100% 완전 제외)
+      if (!session) {
+        // 비로그인(둘러보기): 교사 모임 공개 기록만 허용
         readingLogs = readingLogs.filter((l) => !l.isStudent);
         pageLogs = pageLogs.filter((p) => !p.isStudent);
-      } else if (role === 'student' && !classId) {
-        // 소속 학급 없는 학생의 경우 빈 피드
-        readingLogs = [];
-        pageLogs = [];
+      } else if (session.role === 'student') {
+        // 학생: 요청 파라미터 무시, 서버 세션 소속 학급 기록만 허용
+        if (!session.classId) {
+          readingLogs = [];
+          pageLogs = [];
+        } else {
+          readingLogs = readingLogs.filter((l) => l.classId === session.classId);
+          pageLogs = pageLogs.filter((p) => p.classId === session.classId);
+        }
+      } else if (session.role === 'teacher') {
+        if (classId && classId !== 'all' && classId !== 'teachers') {
+          readingLogs = readingLogs.filter((l) => l.classId === classId);
+          pageLogs = pageLogs.filter((p) => p.classId === classId);
+        } else {
+          readingLogs = readingLogs.filter((l) => !l.isStudent);
+          pageLogs = pageLogs.filter((p) => !p.isStudent);
+        }
       }
     }
 

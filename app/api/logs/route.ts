@@ -1,33 +1,41 @@
 import { NextResponse } from 'next/server';
 import { notion, LOG_DB_ID, findUserIdByNickname, uploadImageToNotion } from '../../../lib/notion';
+import { getSessionFromRequest, isOwnerOfPage } from '../../../lib/session';
 
 // 1. 독서일지 등록 (POST)
 export async function POST(request: Request) {
+  const session = getSessionFromRequest();
+  if (!session) {
+    return NextResponse.json({ ok: false, error: '로그인이 필요합니다.' }, { status: 401 });
+  }
+
   try {
-    const { bookNotionPageId, readDate, readPages, note, nickname, userId, imageUrl, classId } = await request.json();
+    const { bookNotionPageId, readDate, readPages, note, imageUrl } = await request.json();
+    const nickname = session.nickname;
+    const userId = session.id;
 
     if (!LOG_DB_ID || !bookNotionPageId) {
       return NextResponse.json({ ok: false, error: '필수 설정값(LOG_DB_ID 또는 책 ID)이 부족합니다.' }, { status: 400 });
     }
 
-    let resolvedClassId = classId || '';
+    let resolvedClassId = '';
 
     // 보안 검증: 본인이 등록한 도서에만 진도 기록 가능 & 도서의 소속학급 계승
+    let bookPage: any;
     try {
-      const bookPage: any = await notion.pages.retrieve({ page_id: bookNotionPageId });
-      const bookOwner = bookPage.properties['기록자']?.rich_text[0]?.plain_text || '';
-      if (bookOwner && nickname && bookOwner.trim() !== nickname.trim()) {
-        return NextResponse.json({
-          ok: false,
-          error: `본인이 등록한 도서에만 진도를 기록할 수 있습니다. (도서 등록자: ${bookOwner})`,
-        }, { status: 403 });
-      }
-      const bookClassRel = bookPage.properties['소속학급']?.relation || bookPage.properties['학급']?.relation || [];
-      // 기록의 소속학급은 반드시 원본 도서의 소속학급을 따름 (교사 개인 책에 학급 ID가 오염되지 않도록)
-      resolvedClassId = bookClassRel.length > 0 ? bookClassRel[0].id : '';
-    } catch (e: any) {
-      console.warn('도서 정보 확인 오류:', e.message);
+      bookPage = await notion.pages.retrieve({ page_id: bookNotionPageId });
+    } catch {
+      return NextResponse.json({ ok: false, error: '대상 도서를 찾을 수 없습니다.' }, { status: 404 });
     }
+    if (!isOwnerOfPage(bookPage.properties, session)) {
+      return NextResponse.json({
+        ok: false,
+        error: '본인이 등록한 도서에만 진도를 기록할 수 있습니다.',
+      }, { status: 403 });
+    }
+    const bookClassRel = bookPage.properties['소속학급']?.relation || bookPage.properties['학급']?.relation || [];
+    // 기록의 소속학급은 반드시 원본 도서의 소속학급을 따름 (교사 개인 책에 학급 ID가 오염되지 않도록)
+    resolvedClassId = bookClassRel.length > 0 ? bookClassRel[0].id : '';
 
     const payload: any = {
       parent: { database_id: LOG_DB_ID },
@@ -128,22 +136,27 @@ export async function POST(request: Request) {
 
 // 2. 독서일지 수정 (PUT)
 export async function PUT(request: Request) {
+  const session = getSessionFromRequest();
+  if (!session) {
+    return NextResponse.json({ ok: false, error: '로그인이 필요합니다.' }, { status: 401 });
+  }
+
   try {
-    const { logId, nickname, readDate, readPages, note } = await request.json();
+    const { logId, readDate, readPages, note } = await request.json();
 
     if (!logId) {
       return NextResponse.json({ ok: false, error: '수정할 logId가 필요합니다.' }, { status: 400 });
     }
 
     // 소유자 검증
+    let existingLog: any;
     try {
-      const existingLog: any = await notion.pages.retrieve({ page_id: logId });
-      const logOwner = existingLog.properties['기록자']?.rich_text[0]?.plain_text || '';
-      if (logOwner && nickname && logOwner.trim() !== nickname.trim()) {
-        return NextResponse.json({ ok: false, error: '본인이 작성한 진도 기록만 수정할 수 있습니다.' }, { status: 403 });
-      }
-    } catch (e: any) {
-      console.warn('일지 소유자 확인 오류:', e.message);
+      existingLog = await notion.pages.retrieve({ page_id: logId });
+    } catch {
+      return NextResponse.json({ ok: false, error: '대상 기록을 찾을 수 없습니다.' }, { status: 404 });
+    }
+    if (!isOwnerOfPage(existingLog.properties, session)) {
+      return NextResponse.json({ ok: false, error: '본인이 작성한 진도 기록만 수정할 수 있습니다.' }, { status: 403 });
     }
 
     const properties: any = {};
@@ -165,24 +178,28 @@ export async function PUT(request: Request) {
 
 // 3. 독서일지 삭제 (DELETE)
 export async function DELETE(request: Request) {
+  const session = getSessionFromRequest();
+  if (!session) {
+    return NextResponse.json({ ok: false, error: '로그인이 필요합니다.' }, { status: 401 });
+  }
+
   try {
     const { searchParams } = new URL(request.url);
     const logId = searchParams.get('logId');
-    const nickname = searchParams.get('nickname');
 
     if (!logId) {
       return NextResponse.json({ ok: false, error: '삭제할 logId가 필요합니다.' }, { status: 400 });
     }
 
     // 소유자 검증
+    let existingLog: any;
     try {
-      const existingLog: any = await notion.pages.retrieve({ page_id: logId });
-      const logOwner = existingLog.properties['기록자']?.rich_text[0]?.plain_text || '';
-      if (logOwner && nickname && logOwner.trim() !== nickname.trim()) {
-        return NextResponse.json({ ok: false, error: '본인이 작성한 진도 기록만 삭제할 수 있습니다.' }, { status: 403 });
-      }
-    } catch (e: any) {
-      console.warn('일지 소유자 확인 오류:', e.message);
+      existingLog = await notion.pages.retrieve({ page_id: logId });
+    } catch {
+      return NextResponse.json({ ok: false, error: '대상 기록을 찾을 수 없습니다.' }, { status: 404 });
+    }
+    if (!isOwnerOfPage(existingLog.properties, session)) {
+      return NextResponse.json({ ok: false, error: '본인이 작성한 진도 기록만 삭제할 수 있습니다.' }, { status: 403 });
     }
 
     await notion.pages.update({

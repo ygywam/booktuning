@@ -231,3 +231,10 @@
 - [x] `/api/search-books` 내 카카오 검색을 도서관 정보나루(`srchBooks` 목록 + `srchDtlList` 책소개/표지 + NL 쪽수 병렬 조회) 하이브리드 방식으로 교체 (`DATA4LIBRARY_API_KEY`)
 - [x] 프론트엔드(`app/page.tsx`, `HomeTab.tsx`, `AppInfoModals.tsx`, `SpotlightTutorial.tsx`) 검색 엔진 타입·배지·설정·저작권/개인정보 안내 전면 갱신 (기존 `kakao` 캐시 자동 마이그레이션 포함)
 - [x] `.env.example`, `README.md`, `PROJECT.md`, `docs/DECISIONS.md` 문서 최신화 및 프로덕션 빌드 검증 후 GitHub 푸시 완료
+
+## 29단계: 로드맵 1단계 — 서버 인증과 역할·학급 권한 검증 (완료)
+- [x] 서명된 HttpOnly 세션 쿠키 모듈(`lib/session.ts`) 및 `/api/auth/me`, `/api/auth/logout` 신설
+- [x] 로그인·가입(`/api/auth/login`, `/api/auth/register`, `/api/users`) 응답 및 클라이언트 `localStorage`에서 평문 PIN 제거
+- [x] 학급 관리(`/api/classes`, `/api/classes/students`, `/api/classes/reset-pin`) 교사·담당 학급 검증 및 학생 목록 평문 PIN 제거
+- [x] 도서·일지·문장·감상문·타임라인·공감·OCR·마이그레이션 API 전체 서버 세션/소유권/학급 격리 검증 적용 (미설정 시 fail-closed)
+- [x] 프로덕션 빌드 통과 및 로컬 역할별(비로그인·위조·학생·교사·로그아웃) 22개 시나리오 HTTP 검증 전원 통과

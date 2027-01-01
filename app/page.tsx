@@ -117,57 +117,73 @@ export default function Home() {
   const [manualCover, setManualCover] = useState('');
   const [manualDesc, setManualDesc] = useState('');
 
-  // 7. 로컬스토리지 초기 로드 & 테마 반영
+  // 7. 서버 세션 검증 & 로컬 환경설정 초기 로드
   useEffect(() => {
-    try {
-      const savedUser = localStorage.getItem('app_user');
-      const savedNickname = localStorage.getItem('app_nickname') || '';
-      const savedTheme = localStorage.getItem('app_theme') || 'theme-forest';
-      const savedSearchApi = localStorage.getItem('search_api_type') as any;
-      const savedAiProvider = localStorage.getItem('ai_provider') as any;
-      const guestEntered = localStorage.getItem('guest_entered') === 'true';
+    const initSessionAndPrefs = async () => {
+      try {
+        const savedTheme = localStorage.getItem('app_theme') || 'theme-forest';
+        const savedSearchApi = localStorage.getItem('search_api_type') as any;
+        const savedAiProvider = localStorage.getItem('ai_provider') as any;
+        const guestEntered = localStorage.getItem('guest_entered') === 'true';
 
-      if (savedUser) {
-        try {
-          const parsedUser = JSON.parse(savedUser);
-          setUser(parsedUser);
-          setNickname(parsedUser.nickname || savedNickname);
-          setPin(parsedUser.pin || '');
-          setHasEnteredLibrary(true);
+        setTheme(savedTheme);
+        document.body.className = savedTheme;
 
-          if (parsedUser.classId) {
-            setCurrentClass({
-              id: parsedUser.classId,
-              name: parsedUser.className || '소속 학급',
-              code: parsedUser.classCode || '',
-            });
-          }
-        } catch {
-          if (savedNickname) setNickname(savedNickname);
+        if (savedSearchApi && ['data4library', 'aladin', 'naver'].includes(savedSearchApi)) {
+          setSearchApiType(savedSearchApi as 'data4library' | 'aladin' | 'naver');
+        } else if (savedSearchApi === 'kakao') {
+          setSearchApiType('data4library');
+          localStorage.setItem('search_api_type', 'data4library');
         }
-      } else if (savedNickname) {
-        setNickname(savedNickname);
-      }
+        if (savedAiProvider && savedAiProvider === 'gemini') {
+          setAiProvider('gemini');
+        }
 
-      if (guestEntered) {
-        setHasEnteredLibrary(true);
-      }
+        // 서버 HttpOnly 세션 쿠키 검증
+        const res = await fetch('/api/auth/me', { cache: 'no-store' });
+        const data = await res.json();
+        if (data.ok && data.authenticated && data.user) {
+          const serverUser = { ...data.user, pin: '' };
+          setUser(serverUser);
+          setNickname(serverUser.nickname || '');
+          setPin('');
+          setHasEnteredLibrary(true);
+          localStorage.setItem('app_user', JSON.stringify(serverUser));
+          localStorage.setItem('app_nickname', serverUser.nickname || '');
+          localStorage.removeItem('guest_entered');
 
-      setTheme(savedTheme);
-      document.body.className = savedTheme;
-
-      if (savedSearchApi && ['data4library', 'aladin', 'naver'].includes(savedSearchApi)) {
-        setSearchApiType(savedSearchApi as 'data4library' | 'aladin' | 'naver');
-      } else if (savedSearchApi === 'kakao') {
-        setSearchApiType('data4library');
-        localStorage.setItem('search_api_type', 'data4library');
+          if (serverUser.classId) {
+            setCurrentClass({
+              id: serverUser.classId,
+              name: serverUser.className || '소속 학급',
+              code: serverUser.classCode || '',
+            });
+          } else {
+            setCurrentClass(null);
+          }
+        } else {
+          // 서버 세션 없음: 구버전 로컬 세션 정리
+          localStorage.removeItem('app_user');
+          localStorage.removeItem('app_nickname');
+          setUser(null);
+          setNickname('');
+          setPin('');
+          setCurrentClass(null);
+          if (guestEntered) {
+            setHasEnteredLibrary(true);
+          } else {
+            setHasEnteredLibrary(false);
+          }
+        }
+      } catch (err) {
+        console.error('세션 확인 오류:', err);
+        const guestEntered = localStorage.getItem('guest_entered') === 'true';
+        setHasEnteredLibrary(guestEntered);
+      } finally {
+        setAuthChecked(true);
       }
-      if (savedAiProvider && savedAiProvider === 'gemini') {
-        setAiProvider('gemini');
-      }
-    } finally {
-      setAuthChecked(true);
-    }
+    };
+    initSessionAndPrefs();
   }, []);
 
   // 서버 환경변수 내 AI 키 연결 상태 조회
@@ -225,7 +241,10 @@ export default function Home() {
       const url = `/api/books?${params.toString()}`;
       const res = await fetch(url);
       const data = await res.json();
-      if (data.ok) {
+      if (res.status === 401 || res.status === 403) {
+        console.warn('도서 목록 접근 거부:', data.error);
+        setBooks([]);
+      } else if (data.ok) {
         setBooks(data.books || []);
       }
     } catch (err) {
@@ -255,7 +274,11 @@ export default function Home() {
 
       const res = await fetch(`/api/timeline?${params.toString()}`);
       const data = await res.json();
-      if (data.ok) {
+      if (res.status === 401 || res.status === 403) {
+        console.warn('글로벌 피드 접근 거부:', data.error);
+        setAllLogs([]);
+        setAllInsights([]);
+      } else if (data.ok) {
         setAllLogs(data.readingLogs || []);
         setAllInsights(data.pageLogs || []);
       }
@@ -314,12 +337,13 @@ export default function Home() {
       });
       const data = await res.json();
       if (data.ok && data.user) {
-        setUser(data.user);
-        setNickname(data.user.nickname);
-        setPin(data.user.pin);
+        const sanitizedUser = { ...data.user, pin: '' };
+        setUser(sanitizedUser);
+        setNickname(sanitizedUser.nickname);
+        setPin('');
         setHasEnteredLibrary(true);
-        localStorage.setItem('app_user', JSON.stringify(data.user));
-        localStorage.setItem('app_nickname', data.user.nickname);
+        localStorage.setItem('app_user', JSON.stringify(sanitizedUser));
+        localStorage.setItem('app_nickname', sanitizedUser.nickname);
         localStorage.removeItem('guest_entered');
         setShowLoginModal(false);
         return true;
@@ -338,12 +362,17 @@ export default function Home() {
     setHasEnteredLibrary(true);
   };
 
-  const handleLogout = (forceGateOnly: boolean = false) => {
+  const handleLogout = async (forceGateOnly: boolean = false) => {
     if (
       !forceGateOnly &&
       !confirm('로그아웃하시겠습니까?\n현재 브라우저에 저장된 로그인 세션이 초기화되고 입장 화면으로 이동합니다.')
     ) {
       return;
+    }
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } catch (err) {
+      console.warn('서버 로그아웃 호출 오류:', err);
     }
     localStorage.removeItem('app_user');
     localStorage.removeItem('app_nickname');
@@ -351,6 +380,10 @@ export default function Home() {
     setUser(null);
     setNickname('');
     setPin('');
+    setCurrentClass(null);
+    setBooks([]);
+    setAllLogs([]);
+    setAllInsights([]);
     setHasEnteredLibrary(false);
     setShowLoginModal(false);
     setShowSettingsModal(false);
@@ -915,30 +948,31 @@ export default function Home() {
 
   // 새 로그인/회원가입 성공 핸들러
   const handleLoginSuccess = (authenticatedUser: User) => {
-    setUser(authenticatedUser);
-    setNickname(authenticatedUser.nickname);
-    setPin(authenticatedUser.pin);
+    const sanitizedUser = { ...authenticatedUser, pin: '' };
+    setUser(sanitizedUser);
+    setNickname(sanitizedUser.nickname);
+    setPin('');
     setHasEnteredLibrary(true);
 
-    localStorage.setItem('app_user', JSON.stringify(authenticatedUser));
-    localStorage.setItem('app_nickname', authenticatedUser.nickname);
+    localStorage.setItem('app_user', JSON.stringify(sanitizedUser));
+    localStorage.setItem('app_nickname', sanitizedUser.nickname);
     localStorage.setItem('guest_entered', 'false');
 
-    const targetClassId = authenticatedUser.classId || '';
-    if (authenticatedUser.classId) {
+    const targetClassId = sanitizedUser.classId || '';
+    if (sanitizedUser.classId) {
       const cls = {
-        id: authenticatedUser.classId,
-        name: authenticatedUser.className || '소속 학급',
-        code: authenticatedUser.classCode || '',
+        id: sanitizedUser.classId,
+        name: sanitizedUser.className || '소속 학급',
+        code: sanitizedUser.classCode || '',
       };
       setCurrentClass(cls);
-    } else if (authenticatedUser.role === 'teacher') {
+    } else if (sanitizedUser.role === 'teacher') {
       setCurrentClass(null);
     }
 
-    // 로그인 직후 authenticatedUser와 targetClassId를 직접 전달하여 비동기 state 딜레이 없이 즉시 도서 및 피드 로딩!
-    fetchBooks(targetClassId, authenticatedUser.role, authenticatedUser);
-    fetchGlobalTimeline(targetClassId, authenticatedUser.role, authenticatedUser);
+    // 로그인 직후 sanitizedUser와 targetClassId를 직접 전달하여 비동기 state 딜레이 없이 즉시 도서 및 피드 로딩!
+    fetchBooks(targetClassId, sanitizedUser.role, sanitizedUser);
+    fetchGlobalTimeline(targetClassId, sanitizedUser.role, sanitizedUser);
   };
 
   return (

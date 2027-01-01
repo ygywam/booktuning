@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { notion, USER_DB_ID, CLASS_DB_ID, findClassByCode } from '@/lib/notion';
+import { setSessionCookie } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,19 +44,17 @@ export async function POST(request: Request) {
 
       if (!USER_DB_ID) {
         // 로컬 테스트 모드 fallback
-        return NextResponse.json({
-          ok: true,
-          user: {
-            id: `student_${Date.now()}`,
-            nickname: cleanName,
-            role: 'student',
-            studentNumber: cleanStudentNum,
-            pin: cleanPin,
-            classId: classroom.id,
-            className: classroom.name,
-            classCode: classroom.code,
-          },
-        });
+        const devStudent = {
+          id: `student_${Date.now()}`,
+          nickname: cleanName,
+          role: 'student' as const,
+          studentNumber: cleanStudentNum,
+          classId: classroom.id,
+          className: classroom.name,
+          classCode: classroom.code,
+        };
+        const res = NextResponse.json({ ok: true, user: devStudent });
+        return setSessionCookie(res, devStudent);
       }
 
       // 같은 학급 내에 동일한 학번의 학생이 이미 등록되어 있는지 확인
@@ -110,19 +109,17 @@ export async function POST(request: Request) {
         properties: userProperties,
       });
 
-      return NextResponse.json({
-        ok: true,
-        user: {
-          id: newPage.id,
-          nickname: cleanName,
-          role: 'student',
-          studentNumber: cleanStudentNum,
-          pin: cleanPin,
-          classId: classroom.id,
-          className: classroom.name,
-          classCode: classroom.code,
-        },
-      });
+      const studentUser = {
+        id: newPage.id,
+        nickname: cleanName,
+        role: 'student' as const,
+        studentNumber: cleanStudentNum,
+        classId: classroom.id,
+        className: classroom.name,
+        classCode: classroom.code,
+      };
+      const res = NextResponse.json({ ok: true, user: studentUser });
+      return setSessionCookie(res, studentUser);
     }
 
     // ==========================================
@@ -141,15 +138,13 @@ export async function POST(request: Request) {
       }
 
       if (!USER_DB_ID) {
-        return NextResponse.json({
-          ok: true,
-          user: {
-            id: `teacher_${Date.now()}`,
-            nickname: cleanName,
-            role: 'teacher',
-            pin: cleanPin,
-          },
-        });
+        const devTeacher = {
+          id: `teacher_${Date.now()}`,
+          nickname: cleanName,
+          role: 'teacher' as const,
+        };
+        const res = NextResponse.json({ ok: true, user: devTeacher });
+        return setSessionCookie(res, devTeacher);
       }
 
       // 동일한 이름의 교사 계정 존재 여부 확인
@@ -182,15 +177,13 @@ export async function POST(request: Request) {
         properties: teacherProps,
       });
 
-      return NextResponse.json({
-        ok: true,
-        user: {
-          id: newTeacherPage.id,
-          nickname: cleanName,
-          role: 'teacher',
-          pin: cleanPin,
-        },
-      });
+      const teacherUser = {
+        id: newTeacherPage.id,
+        nickname: cleanName,
+        role: 'teacher' as const,
+      };
+      const res = NextResponse.json({ ok: true, user: teacherUser });
+      return setSessionCookie(res, teacherUser);
     }
 
     return NextResponse.json({ ok: false, error: '유효한 역할을 지정해 주세요 (student 또는 teacher).' }, { status: 400 });

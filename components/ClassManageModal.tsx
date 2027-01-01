@@ -37,8 +37,13 @@ export default function ClassManageModal({
   const fetchClasses = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/classes?teacherId=${encodeURIComponent(teacherId)}`);
+      const res = await fetch('/api/classes');
       const data = await res.json();
+      if (res.status === 401 || res.status === 403) {
+        alert(data.error || '교사 권한으로 다시 로그인해 주세요.');
+        setClasses([]);
+        return;
+      }
       if (data.ok && Array.isArray(data.classes)) {
         setClasses(data.classes);
         if (data.classes.length > 0 && !activeTabClassId) {
@@ -59,6 +64,11 @@ export default function ClassManageModal({
     try {
       const res = await fetch(`/api/classes/students?classId=${encodeURIComponent(classId)}`);
       const data = await res.json();
+      if (res.status === 401 || res.status === 403) {
+        alert(data.error || '담당 학급의 학생 명단만 조회할 수 있습니다.');
+        setStudents([]);
+        return;
+      }
       if (data.ok && Array.isArray(data.students)) {
         setStudents(data.students);
       }

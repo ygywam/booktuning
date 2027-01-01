@@ -1,26 +1,33 @@
 import { NextResponse } from 'next/server';
 import { notion } from '../../../lib/notion';
+import { getSessionFromRequest, isOwnerOfPage } from '../../../lib/session';
 
 export async function POST(request: Request) {
+  const session = getSessionFromRequest();
+  if (!session) {
+    return NextResponse.json({ ok: false, error: '로그인이 필요합니다.' }, { status: 401 });
+  }
+
   try {
-    const { bookId, text, nickname } = await request.json();
+    const { bookId, text } = await request.json();
+    const nickname = session.nickname;
 
     if (!bookId || !text) {
       return NextResponse.json({ ok: false, error: '도서 ID와 감상문 내용이 필요합니다.' }, { status: 400 });
     }
 
     // 소유자 검증 (본인이 등록한 도서에만 감상문 저장 가능)
+    let bookPage: any;
     try {
-      const bookPage: any = await notion.pages.retrieve({ page_id: bookId });
-      const bookOwner = bookPage.properties['기록자']?.rich_text[0]?.plain_text || '';
-      if (bookOwner && nickname && bookOwner.trim() !== nickname.trim()) {
-        return NextResponse.json({
-          ok: false,
-          error: `도서 등록자(${bookOwner}님)만 감상문을 저장할 수 있습니다.`,
-        }, { status: 403 });
-      }
-    } catch (e: any) {
-      console.warn('감상문 도서 소유자 확인 오류:', e.message);
+      bookPage = await notion.pages.retrieve({ page_id: bookId });
+    } catch {
+      return NextResponse.json({ ok: false, error: '대상 도서를 찾을 수 없습니다.' }, { status: 404 });
+    }
+    if (!isOwnerOfPage(bookPage.properties, session)) {
+      return NextResponse.json({
+        ok: false,
+        error: '본인이 등록한 도서에만 감상문을 저장할 수 있습니다.',
+      }, { status: 403 });
     }
 
     const cleanText = String(text).trim();

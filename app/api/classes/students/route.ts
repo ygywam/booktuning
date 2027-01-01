@@ -1,14 +1,32 @@
 import { NextResponse } from 'next/server';
 import { notion, USER_DB_ID } from '@/lib/notion';
+import { getSessionFromRequest, isTeacherOfClass } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
+  const session = getSessionFromRequest();
+  if (!session) {
+    return NextResponse.json({ ok: false, error: '로그인이 필요합니다.' }, { status: 401 });
+  }
+  if (session.role !== 'teacher') {
+    return NextResponse.json({ ok: false, error: '교사 권한이 필요합니다.' }, { status: 403 });
+  }
+
   try {
     const { searchParams } = new URL(request.url);
     const classId = searchParams.get('classId');
 
-    if (!classId || !USER_DB_ID) {
+    if (!classId) {
+      return NextResponse.json({ ok: false, error: '학급 ID가 필요합니다.' }, { status: 400 });
+    }
+
+    const allowed = await isTeacherOfClass(session.id, classId);
+    if (!allowed) {
+      return NextResponse.json({ ok: false, error: '담당 학급의 학생 명단만 조회할 수 있습니다.' }, { status: 403 });
+    }
+
+    if (!USER_DB_ID) {
       return NextResponse.json({ ok: true, students: [] });
     }
 
@@ -26,7 +44,6 @@ export async function GET(request: Request) {
       const props = page.properties;
       const rawNick = props['닉네임']?.title?.[0]?.plain_text || '이름 없음';
       const studentNum = props['학번']?.rich_text?.[0]?.plain_text || '';
-      const pin = props['PIN']?.rich_text?.[0]?.plain_text || '****';
       const role = props['역할']?.select?.name || 'student';
       const joinedAt = props['가입일']?.date?.start || page.created_time?.split('T')[0] || '';
 
@@ -42,7 +59,6 @@ export async function GET(request: Request) {
         studentNumber: studentNum,
         rawNick,
         role,
-        pin,
         joinedAt,
       };
     }).filter((s) => s.role !== 'teacher'); // 학생만 목록에 노출

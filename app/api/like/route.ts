@@ -1,19 +1,34 @@
 import { NextResponse } from 'next/server';
 import { notion } from '../../../lib/notion';
+import { getSessionFromRequest, canReadBookPage } from '../../../lib/session';
 
 export async function POST(request: Request) {
+  const session = getSessionFromRequest();
+  if (!session) {
+    return NextResponse.json({ ok: false, error: '로그인이 필요합니다.' }, { status: 401 });
+  }
+
   try {
     const body = await request.json();
     const targetPageId = body.targetId || body.pageId || body.bookId || body.id || body.logId || body.insightId;
-    const nickname = body.nickname?.trim();
+    const nickname = session.nickname.trim();
 
-    if (!targetPageId || !nickname) {
-      return NextResponse.json({ ok: false, error: '대상 ID와 닉네임이 필요합니다.' }, { status: 400 });
+    if (!targetPageId) {
+      return NextResponse.json({ ok: false, error: '대상 ID가 필요합니다.' }, { status: 400 });
     }
 
     // 1. 해당 노션 페이지 정보 조회 (도서, 독서일지, 문장수집 공통 지원)
     const page: any = await notion.pages.retrieve({ page_id: targetPageId });
     const props = page.properties;
+
+    // 대상 페이지의 소속학급 접근 권한 확인 (타 학급 공감 차단)
+    const hasClassRel = (props['소속학급']?.relation || props['학급']?.relation || []).length > 0;
+    if (hasClassRel || session.role === 'student') {
+      const canAccess = await canReadBookPage(props, session);
+      if (!canAccess) {
+        return NextResponse.json({ ok: false, error: '다른 학급의 기록에는 공감할 수 없습니다.' }, { status: 403 });
+      }
+    }
 
     const rawLikesStr = props['공감한 사람']?.rich_text?.[0]?.plain_text || '';
     let likedUsers = rawLikesStr
